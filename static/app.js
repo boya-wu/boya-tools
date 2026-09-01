@@ -1092,7 +1092,8 @@ tabCompressVideo.addEventListener('click', () => setTabActive('compress-video'))
 tabCompressImage.addEventListener('click', () => setTabActive('compress-image'));
 if (tabTwitter) tabTwitter.addEventListener('click', () => setTabActive('twitter'));
 
-
+// Initialize all Lucide icons on load
+lucide.createIcons();
 
 // Bind PDF Event Listeners
 btnPdfSearch.addEventListener('click', performPdfSearch);
