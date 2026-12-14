@@ -4,1072 +4,1201 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>YT Climber - YouTube 影片爬取與搜尋工具</title>
-    <meta name="description" content="YT Climber 是一個高效的 YouTube 頻道與影片搜尋、篩選及 MP3 下載工具，支持字體與字幕偵測、多執行緒加速。">
+    <title>Boya 的工具箱 - 影音字幕、AI 逐字稿與多媒體工作台</title>
+    <meta name="description" content="整合 YouTube / Bilibili 影音與字幕直抓、Google Gemini AI 逐字稿轉寫、PDF 搜尋與多媒體壓縮轉檔的高效工作台。">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        (function () {
+            try {
+                var savedTheme = localStorage.getItem('boya-theme');
+                if (savedTheme === 'dark') {
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
+    <link rel="stylesheet" href="style.css?v=20261210">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 
 <body>
-    <header class="app-header">
-        <div class="container">
-            <h1 id="app-title" class="brand-title"><i data-lucide="briefcase"></i> Boya 的工具箱</h1>
-        </div>
-    </header>
+    <div class="app-shell">
+        <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
 
-    <main class="container">
-        <!-- Navigation Tabs Grouped by Category -->
-        <div class="tabs-category-container">
-            <div class="tab-group-category">
-                <span class="category-title"><i data-lucide="video"></i> 影音與社群下載</span>
-                <div class="tab-buttons">
-                    <button id="tab-youtube" class="tab-button active"><i data-lucide="search"></i> 影片搜尋與下載</button>
-                    <button id="tab-batch" class="tab-button"><i data-lucide="bot"></i> 智慧批次自動搜尋</button>
-                    <button id="tab-twitter" class="tab-button"><i data-lucide="twitter"></i> Twitter/X 影片下載</button>
-                </div>
+        <!-- Left Navigation Sidebar -->
+        <aside id="app-sidebar" class="app-sidebar" aria-label="工具箱主導覽">
+            <div class="sidebar-brand">
+                <h1 id="app-title" class="brand-title">
+                    <span class="brand-logo-mark"><i data-lucide="layers"></i></span>
+                    <span>Boya 的工具箱</span>
+                </h1>
             </div>
-            <div class="tab-group-category">
-                <span class="category-title"><i data-lucide="file-text"></i> 文件與書籍</span>
-                <div class="tab-buttons">
-                    <button id="tab-word2md" class="tab-button"><i data-lucide="file-edit"></i> Word 轉 Markdown</button>
-                    <button id="tab-pdf" class="tab-button"><i data-lucide="book-open"></i> PDF 書籍搜尋與下載</button>
+
+            <nav class="sidebar-nav">
+                <div class="tab-group-category">
+                    <span class="category-title"><i data-lucide="video"></i> 影音與社群下載</span>
+                    <div class="tab-buttons">
+                        <button id="tab-youtube" class="tab-button active"><i data-lucide="search"></i> 影片搜尋與下載</button>
+                        <button id="tab-yt-download" class="tab-button"><i data-lucide="captions"></i> 影音與字幕下載 (YT / B站)</button>
+                        <button id="tab-batch" class="tab-button"><i data-lucide="bot"></i> 智慧批次自動搜尋</button>
+                        <button id="tab-twitter" class="tab-button"><i data-lucide="twitter"></i> Twitter/X 影片下載</button>
+                    </div>
                 </div>
+
+                <div class="tab-group-category">
+                    <span class="category-title"><i data-lucide="file-text"></i> 文件與書籍</span>
+                    <div class="tab-buttons">
+                        <button id="tab-word2md" class="tab-button"><i data-lucide="file-edit"></i> Word 轉 Markdown</button>
+                        <button id="tab-pdf" class="tab-button"><i data-lucide="book-open"></i> PDF 書籍搜尋與下載</button>
+                    </div>
+                </div>
+
+                <div class="tab-group-category">
+                    <span class="category-title"><i data-lucide="sliders"></i> 多媒體處理與壓縮</span>
+                    <div class="tab-buttons">
+                        <button id="tab-transcode-ai-audio" class="tab-button"><i data-lucide="mic"></i> AI 逐字稿音訊轉檔</button>
+                        <button id="tab-extract-audio" class="tab-button"><i data-lucide="music"></i> MP4 音訊萃取</button>
+                        <button id="tab-compress-video" class="tab-button"><i data-lucide="film"></i> MP4 視訊壓縮</button>
+                        <button id="tab-compress-image" class="tab-button"><i data-lucide="image"></i> 圖片批次壓縮</button>
+                    </div>
+                </div>
+            </nav>
+
+            <div class="sidebar-footer">
+                <span>Media &amp; AI Workbench</span>
+                <span>v2.0</span>
             </div>
-            <div class="tab-group-category">
-                <span class="category-title"><i data-lucide="sliders"></i> 多媒體處理與壓縮</span>
-                <div class="tab-buttons">
-                    <button id="tab-transcode-ai-audio" class="tab-button"><i data-lucide="mic"></i> AI 逐字稿音訊轉檔</button>
-                    <button id="tab-extract-audio" class="tab-button"><i data-lucide="music"></i> MP4 音訊萃取</button>
-                    <button id="tab-compress-video" class="tab-button"><i data-lucide="film"></i> MP4 視訊壓縮</button>
-                    <button id="tab-compress-image" class="tab-button"><i data-lucide="image"></i> 圖片批次壓縮</button>
-                </div>
-            </div>
-        </div>
+        </aside>
 
-        <!-- YouTube Section Wrapper -->
-        <div id="youtube-section-container">
-            <!-- Search and Options Control Panel -->
-            <section class="control-panel card">
-                <div class="search-form">
-                    <div class="form-group select-group">
-                        <label for="search-type">搜尋類型</label>
-                        <select id="search-type" class="form-control">
-                            <option value="global">YouTube 全域搜尋</option>
-                            <option value="channel">頻道內關鍵字搜尋 / 頻道影片</option>
-                            <option value="playlist">播放清單內容搜尋</option>
-                        </select>
-                    </div>
-
-                    <div class="form-group url-group" id="url-input-group" style="display: none;">
-                        <label for="target-url" id="url-label">頻道 / 播放清單網址</label>
-                        <input type="text" id="target-url" class="form-control" placeholder="輸入頻道網址、用戶名或播放清單網址">
-                    </div>
-
-                    <div class="form-group query-group">
-                        <label for="search-query">關鍵字</label>
-                        <input type="text" id="search-query" class="form-control" placeholder="請輸入搜尋關鍵字...">
-                    </div>
-
-                    <div class="form-group limit-group">
-                        <label for="results-limit">數量限制</label>
-                        <input type="number" id="results-limit" class="form-control" value="100" min="1" max="1000"
-                            placeholder="例如: 100">
-                    </div>
-
-                    <div class="form-group cookies-group">
-                        <label for="cookies-browser">Cookie 來源瀏覽器</label>
-                        <select id="cookies-browser" class="form-control">
-                            <option value="none">不使用 Cookie</option>
-                            <option value="cookies.txt">專案目錄下的 cookies.txt 檔案</option>
-                            <option value="chrome">Chrome</option>
-                            <option value="safari">Safari</option>
-                            <option value="firefox">Firefox</option>
-                            <option value="edge">Edge</option>
-                            <option value="brave">Brave</option>
-                            <option value="opera">Opera</option>
-                            <option value="vivaldi">Vivaldi</option>
-                        </select>
-                    </div>
-
-                    <div class="form-actions">
-                        <button id="btn-search" class="btn btn-primary">開始搜尋</button>
-                        <button id="btn-playlists" class="btn btn-secondary" style="display: none;">獲取頻道播放清單</button>
+        <!-- Right Main Workspace -->
+        <div class="app-main-wrapper">
+            <header class="app-topbar">
+                <div class="topbar-left">
+                    <button id="btn-mobile-menu" type="button" class="btn btn-secondary mobile-menu-btn" aria-label="開啟工具選單">
+                        <i data-lucide="menu"></i>
+                    </button>
+                    <div class="topbar-title-group">
+                        <span id="topbar-tool-title" class="topbar-title">影片搜尋與下載</span>
+                        <span id="topbar-tool-desc" class="topbar-desc">搜尋頻道與播放清單，多執行緒偵測字幕並批次下載 MP3 / MP4</span>
                     </div>
                 </div>
-            </section>
+                <div class="topbar-actions">
+                    <button id="btn-theme-toggle" type="button" class="btn btn-secondary btn-sm" aria-label="切換深淺色主題">
+                        <i id="theme-toggle-icon" data-lucide="moon"></i>
+                        <span id="theme-toggle-label">深色模式</span>
+                    </button>
+                </div>
+            </header>
 
-            <!-- Main Body Grid: Left Sidebar (Filters, Playlists), Right Main (Results) -->
-            <div class="content-grid">
-                <aside class="sidebar-section">
-                    <!-- Filters Card -->
-                    <div class="card filter-card">
-                        <h2 class="section-title"><i data-lucide="sliders"></i> 條件篩選</h2>
+            <main class="workspace-content">
+                <!-- YouTube Section Wrapper -->
+                <div id="youtube-section-container">
+                    <section class="control-panel card">
+                        <div class="search-form">
+                            <div class="form-group select-group">
+                                <label for="search-type">搜尋類型</label>
+                                <select id="search-type" class="form-control">
+                                    <option value="global">YouTube 全域搜尋</option>
+                                    <option value="channel">頻道內關鍵字搜尋 / 頻道影片</option>
+                                    <option value="playlist">播放清單內容搜尋</option>
+                                </select>
+                            </div>
 
-                        <div class="filter-group">
-                            <label>影片時長 (分鐘)</label>
-                            <div class="range-inputs">
-                                <input type="number" id="filter-duration-min" placeholder="最小" min="0"
-                                    class="form-control">
-                                <span>至</span>
-                                <input type="number" id="filter-duration-max" placeholder="最大" min="0"
-                                    class="form-control">
+                            <div class="form-group url-group" id="url-input-group" style="display: none;">
+                                <label for="target-url" id="url-label">頻道 / 播放清單網址</label>
+                                <input type="text" id="target-url" class="form-control" placeholder="輸入頻道網址、用戶名或播放清單網址">
+                            </div>
+
+                            <div class="form-group query-group">
+                                <label for="search-query">關鍵字</label>
+                                <input type="text" id="search-query" class="form-control" placeholder="請輸入搜尋關鍵字...">
+                            </div>
+
+                            <div class="form-group limit-group">
+                                <label for="results-limit">數量限制</label>
+                                <input type="number" id="results-limit" class="form-control" value="100" min="1" max="1000" placeholder="例如: 100">
+                            </div>
+
+                            <div class="form-group cookies-group">
+                                <label for="cookies-browser">Cookie 來源瀏覽器</label>
+                                <select id="cookies-browser" class="form-control">
+                                    <option value="brave" selected>Brave (預設)</option>
+                                    <option value="none">不使用 Cookie</option>
+                                    <option value="cookies.txt">專案目錄下的 cookies.txt 檔案</option>
+                                    <option value="chrome">Chrome</option>
+                                    <option value="safari">Safari</option>
+                                    <option value="firefox">Firefox</option>
+                                    <option value="edge">Edge</option>
+                                    <option value="opera">Opera</option>
+                                    <option value="vivaldi">Vivaldi</option>
+                                </select>
+                            </div>
+
+                            <div class="form-actions">
+                                <button id="btn-search" class="btn btn-primary"><i data-lucide="search"></i> 開始搜尋</button>
+                                <button id="btn-playlists" class="btn btn-secondary" style="display: none;">獲取頻道播放清單</button>
                             </div>
                         </div>
+                    </section>
 
-                        <div class="filter-group">
-                            <label>點閱數量 (萬次)</label>
-                            <div class="range-inputs">
-                                <input type="number" id="filter-views-min" placeholder="最小" min="0"
-                                    class="form-control">
-                                <span>至</span>
-                                <input type="number" id="filter-views-max" placeholder="最大" min="0"
-                                    class="form-control">
+                    <div class="content-grid">
+                        <aside class="sidebar-section">
+                            <div class="card filter-card">
+                                <h2 class="section-title"><i data-lucide="sliders-horizontal"></i> 條件篩選</h2>
+
+                                <div class="filter-group">
+                                    <label>影片時長 (分鐘)</label>
+                                    <div class="range-inputs">
+                                        <input type="number" id="filter-duration-min" placeholder="最小" min="0" class="form-control">
+                                        <span>至</span>
+                                        <input type="number" id="filter-duration-max" placeholder="最大" min="0" class="form-control">
+                                    </div>
+                                </div>
+
+                                <div class="filter-group">
+                                    <label>點閱數量 (萬次)</label>
+                                    <div class="range-inputs">
+                                        <input type="number" id="filter-views-min" placeholder="最小" min="0" class="form-control">
+                                        <span>至</span>
+                                        <input type="number" id="filter-views-max" placeholder="最大" min="0" class="form-control">
+                                    </div>
+                                </div>
+
+                                <div class="filter-group">
+                                    <label for="filter-date-select">上傳日期</label>
+                                    <select id="filter-date-select" class="form-control">
+                                        <option value="all">全部時間</option>
+                                        <option value="1-week">最近 1 週 (推薦)</option>
+                                        <option value="1-month">最近 1 個月</option>
+                                        <option value="3-months">最近 3 個月</option>
+                                        <option value="6-months">最近 6 個月</option>
+                                        <option value="1-year">最近 1 年</option>
+                                        <option value="2-years">最近 2 年</option>
+                                        <option value="custom">自訂時間範圍</option>
+                                    </select>
+                                    <div class="range-inputs" id="custom-date-range-container" style="display: none; margin-top: 0.5rem;">
+                                        <input type="date" id="filter-date-from" class="form-control" title="最早上傳日期">
+                                        <span>至</span>
+                                        <input type="date" id="filter-date-to" class="form-control" title="最晚上傳日期">
+                                    </div>
+                                </div>
+
+                                <div class="filter-group">
+                                    <label for="filter-live">影片類型</label>
+                                    <select id="filter-live" class="form-control">
+                                        <option value="all">全部影片 (包含直播)</option>
+                                        <option value="video">僅一般影片 (排除直播)</option>
+                                        <option value="live">僅直播影片 / 直播存檔</option>
+                                    </select>
+                                </div>
+
+                                <div class="filter-group">
+                                    <label for="sort-by">排序方式</label>
+                                    <select id="sort-by" class="form-control">
+                                        <option value="none">預設排序</option>
+                                        <option value="views-desc">點閱數高 → 低</option>
+                                        <option value="views-asc">點閱數低 → 高</option>
+                                        <option value="duration-desc">片長長 → 短</option>
+                                        <option value="duration-asc">片長短 → 長</option>
+                                        <option value="date-desc">上傳日期新 → 舊</option>
+                                        <option value="date-asc">上傳日期舊 → 新</option>
+                                    </select>
+                                </div>
+
+                                <button id="btn-apply-filters" class="btn btn-secondary btn-block">套用篩選與排序</button>
                             </div>
-                        </div>
 
-                        <div class="filter-group">
-                            <label for="filter-date-select">上傳日期</label>
-                            <select id="filter-date-select" class="form-control">
-                                <option value="all">全部時間</option>
-                                <option value="1-week">最近 1 週 (推薦)</option>
-                                <option value="1-month">最近 1 個月</option>
-                                <option value="3-months">最近 3 個月</option>
-                                <option value="6-months">最近 6 個月</option>
-                                <option value="1-year">最近 1 年</option>
-                                <option value="2-years">最近 2 年</option>
-                                <option value="custom">自訂時間範圍</option>
-                            </select>
-                            <div class="range-inputs" id="custom-date-range-container"
-                                style="display: none; margin-top: 0.5rem;">
-                                <input type="date" id="filter-date-from" class="form-control" title="最早上傳日期">
-                                <span>至</span>
-                                <input type="date" id="filter-date-to" class="form-control" title="最晚上傳日期">
+                            <div class="card playlists-card" id="playlists-container" style="display: none;">
+                                <h2 class="section-title"><i data-lucide="list-music"></i> 頻道播放清單</h2>
+                                <ul class="playlist-list" id="playlist-list-ul"></ul>
                             </div>
-                        </div>
+                        </aside>
 
-                        <div class="filter-group">
-                            <label for="filter-live">影片類型</label>
-                            <select id="filter-live" class="form-control">
-                                <option value="all">全部影片 (包含直播)</option>
-                                <option value="video">僅一般影片 (排除直播)</option>
-                                <option value="live">僅直播影片 / 直播存檔</option>
-                            </select>
-                        </div>
-
-                        <div class="filter-group">
-                            <label for="sort-by">排序方式</label>
-                            <select id="sort-by" class="form-control">
-                                <option value="none">預設排序</option>
-                                <option value="views-desc">點閱數高 → 低</option>
-                                <option value="views-asc">點閱數低 → 高</option>
-                                <option value="duration-desc">片長長 → 短</option>
-                                <option value="duration-asc">片長短 → 長</option>
-                                <option value="date-desc">上傳日期新 → 舊</option>
-                                <option value="date-asc">上傳日期舊 → 新</option>
-                            </select>
-                        </div>
-
-                        <button id="btn-apply-filters" class="btn btn-block btn-secondary">套用篩選與排序</button>
-                    </div>
-
-                    <!-- Playlists Card -->
-                    <div class="card playlists-card" id="playlists-container" style="display: none;">
-                        <h2 class="section-title"><i data-lucide="list-music"></i> 頻道播放清單</h2>
-                        <ul class="playlist-list" id="playlist-list-ul">
-                            <!-- Playlists list dynamically injected -->
-                        </ul>
-                    </div>
-                </aside>
-
-                <!-- Results Section -->
-                <section class="results-section">
-                    <div class="results-header card">
-                        <div class="results-stat">
-                            找到 <span id="stat-total">0</span> 部影片 (篩選後顯示 <span id="stat-filtered">0</span> 部)
-                        </div>
-                        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                            <button id="btn-detect-subs" class="btn btn-secondary btn-sm" disabled>批次字幕偵測
-                                (多執行緒)</button>
-                            <button id="btn-batch-download" class="btn btn-primary btn-sm" disabled>批次下載無字幕 MP3</button>
-                            <button id="btn-select-sub-urls" class="btn btn-secondary btn-sm" disabled><i
-                                    data-lucide="check-square"></i> 勾選有字幕影片</button>
-                            <button id="btn-select-all-urls" class="btn btn-secondary btn-sm" disabled><i
-                                    data-lucide="check-square"></i> 勾選所有影片</button>
-                            <button id="btn-copy-selected-urls" class="btn btn-secondary btn-sm" disabled><i
-                                    data-lucide="copy"></i> 複製勾選影片網址</button>
-                        </div>
-                    </div>
-
-                    <!-- Batch download progress bar -->
-                    <div id="batch-progress-container" class="card"
-                        style="display: none; border-color: var(--brand-secondary); background-color: rgba(37, 99, 235, 0.02); padding: 1rem;">
-                        <div
-                            style="display: flex; justify-content: space-between; align-items: center; font-weight: 500; font-size: 0.9rem;">
-                            <span id="batch-progress-text">正在準備批次下載...</span>
-                            <span id="batch-progress-count">0 / 0</span>
-                        </div>
-                        <div
-                            style="width: 100%; height: 8px; background-color: #e2e8f0; border-radius: 4px; margin-top: 0.5rem; overflow: hidden;">
-                            <div id="batch-progress-bar"
-                                style="width: 0%; height: 100%; background-color: var(--brand-secondary); transition: var(--transition-smooth);">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="loading-spinner" id="loading-spinner" style="display: none;">
-                        <div class="spinner"></div>
-                        <p>正在爬取 YouTube 資料，請稍候...</p>
-                    </div>
-
-                    <div class="video-list" id="video-list-container">
-                        <!-- Video cards dynamically injected -->
-                        <div class="no-results">
-                            <p>請在上方輸入搜尋條件，並點擊「開始搜尋」</p>
-                        </div>
-                    </div>
-                </section>
-            </div>
-        </div>
-
-        <!-- PDF Section Wrapper -->
-        <div id="pdf-section-container" style="display: none;">
-            <section class="control-panel card">
-                <div class="search-form">
-                    <div class="form-group query-group" style="flex: 2;">
-                        <label for="pdf-search-query">書籍關鍵字</label>
-                        <input type="text" id="pdf-search-query" class="form-control" placeholder="請輸入書籍名稱或關鍵字...">
-                    </div>
-                    <div class="form-actions">
-                        <button id="btn-pdf-search" class="btn btn-primary">搜尋 PDF 書籍</button>
-                    </div>
-                </div>
-            </section>
-
-            <section class="results-section" style="margin-top: 1.5rem;">
-                <div class="results-header card">
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
-                        <input type="checkbox" id="pdf-toggle-all"
-                            style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--brand-secondary);"
-                            checked>
-                        <label for="pdf-toggle-all"
-                            style="font-size: 0.9rem; font-weight: 600; cursor: pointer; user-select: none;">全選 /
-                            取消全選</label>
-                    </div>
-                    <div class="results-stat">
-                        找到 <span id="pdf-stat-total">0</span> 本書籍
-                    </div>
-                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                        <button id="btn-pdf-batch-download" class="btn btn-primary btn-sm" disabled>批次下載所選 PDF</button>
-                    </div>
-                </div>
-
-                <!-- Batch download progress bar for PDF -->
-                <div id="pdf-batch-progress-container" class="card"
-                    style="display: none; border-color: var(--brand-secondary); background-color: rgba(37, 99, 235, 0.02); padding: 1rem;">
-                    <div
-                        style="display: flex; justify-content: space-between; align-items: center; font-weight: 500; font-size: 0.9rem;">
-                        <span id="pdf-batch-progress-text">正在準備批次下載...</span>
-                        <span id="pdf-batch-progress-count">0 / 0</span>
-                    </div>
-                    <div
-                        style="width: 100%; height: 8px; background-color: #e2e8f0; border-radius: 4px; margin-top: 0.5rem; overflow: hidden;">
-                        <div id="pdf-batch-progress-bar"
-                            style="width: 0%; height: 100%; background-color: var(--brand-secondary); transition: var(--transition-smooth);">
-                        </div>
-                    </div>
-                </div>
-
-                <div class="loading-spinner" id="pdf-loading-spinner" style="display: none;">
-                    <div class="spinner"></div>
-                    <p>正在爬取網路上的 PDF 書籍檔案，請稍候...</p>
-                </div>
-
-                <div class="video-list" id="pdf-list-container">
-                    <div class="no-results">
-                        <p>請在上方輸入搜尋條件，並點擊「搜尋 PDF 書籍」</p>
-                    </div>
-                </div>
-            </section>
-        </div>
-
-        <!-- Word to Markdown Section Wrapper -->
-        <div id="word2md-section-container" style="display: none;">
-            <div class="word2md-grid">
-                <!-- Configuration panel -->
-                <aside class="word2md-config card">
-                    <h2 class="section-title"><i data-lucide="settings"></i> Word 轉 Markdown 設定</h2>
-                    <div class="form-group" style="margin-bottom: 1.25rem;">
-                        <label for="word2md-folder-path">本機資料夾路徑</label>
-                        <input type="text" id="word2md-folder-path" class="form-control"
-                            placeholder="例如: C:\Users\User\Documents\Docs">
-                        <small style="color: var(--text-muted); font-size: 0.8rem; margin-top: 0.25rem;">
-                            請輸入包含 Word 檔 (.docx) 的本機資料夾絕對路徑。系統將會遞迴處理至最底層。
-                        </small>
-                    </div>
-
-                    <div class="form-group" style="margin-bottom: 1.25rem;">
-                        <label>轉換設定</label>
-                        <div class="checkbox-option">
-                            <input type="checkbox" id="word2md-opt-backup" checked disabled>
-                            <label for="word2md-opt-backup">自動產生複製後的資料夾 <code>_converted</code></label>
-                        </div>
-                        <div class="checkbox-option" style="margin-top: 0.5rem;">
-                            <input type="checkbox" id="word2md-opt-replace" checked disabled>
-                            <label for="word2md-opt-replace">取代原 Word 檔案（原檔不保留，其餘保留）</label>
-                        </div>
-                    </div>
-
-                    <div class="form-actions"
-                        style="margin-top: 1.5rem; display: flex; flex-direction: column; gap: 0.5rem;">
-                        <button id="btn-word2md-start" class="btn btn-primary btn-block"><i data-lucide="play"></i>
-                            開始資料夾轉換</button>
-                        <button id="btn-word2md-stop" class="btn btn-danger btn-block" disabled><i
-                                data-lucide="square"></i> 停止轉換</button>
-                    </div>
-                </aside>
-
-                <!-- Monitoring Dashboard -->
-                <section class="word2md-monitor">
-                    <div class="results-header card">
-                        <div class="results-stat">
-                            任務進度：<span id="word2md-stat-progress">未開始</span>
-                        </div>
-                        <div style="display: flex; align-items: center; gap: 10px;">
-                            <div id="word2md-overall-progress"
-                                style="width: 150px; height: 8px; background-color: #e2e8f0; border-radius: 4px; overflow: hidden; position: relative;">
-                                <div id="word2md-overall-progress-bar"
-                                    style="width: 0%; height: 100%; background-color: var(--brand-secondary); transition: var(--transition-smooth);">
+                        <section class="results-section">
+                            <div class="results-header card">
+                                <div class="results-stat">
+                                    找到 <span id="stat-total">0</span> 部影片 (篩選後顯示 <span id="stat-filtered">0</span> 部)
+                                </div>
+                                <div style="display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center;">
+                                    <button id="btn-detect-subs" class="btn btn-secondary btn-sm" disabled>批次字幕偵測 (多執行緒)</button>
+                                    <button id="btn-batch-download" class="btn btn-primary btn-sm" disabled>批次下載無字幕 MP3</button>
+                                    <select id="search-video-quality" class="form-control" title="選擇下載影片畫質"
+                                        style="width: auto; min-width: 120px; padding: 0.35rem 0.6rem; font-size: 0.82rem;">
+                                        <option value="best">最高畫質 MP4</option>
+                                        <option value="1080">1080p MP4</option>
+                                        <option value="720">720p MP4</option>
+                                        <option value="480">480p MP4</option>
+                                        <option value="360">360p MP4</option>
+                                    </select>
+                                    <button id="btn-batch-download-video" class="btn btn-primary btn-sm" disabled><i data-lucide="video"></i> 批次下載已勾選影片 (MP4)</button>
+                                    <button id="btn-select-sub-urls" class="btn btn-secondary btn-sm" disabled><i data-lucide="check-square"></i> 勾選有字幕影片</button>
+                                    <button id="btn-select-all-urls" class="btn btn-secondary btn-sm" disabled><i data-lucide="check-square"></i> 勾選所有影片</button>
+                                    <button id="btn-copy-selected-urls" class="btn btn-secondary btn-sm" disabled><i data-lucide="copy"></i> 複製勾選影片網址</button>
                                 </div>
                             </div>
-                        </div>
-                    </div>
 
-                    <!-- Statistics Card -->
-                    <div class="word2md-stats-row"
-                        style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1rem; margin-top: 1rem; margin-bottom: 1rem;">
-                        <div class="card" style="padding: 1rem; text-align: center;">
-                            <div style="font-size: 0.85rem; color: var(--text-secondary);">偵測總數</div>
-                            <div id="word2md-stat-total"
-                                style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary);">0</div>
-                        </div>
-                        <div class="card" style="padding: 1rem; text-align: center;">
-                            <div style="font-size: 0.85rem; color: var(--text-secondary);">轉換 Word 數</div>
-                            <div id="word2md-stat-converted"
-                                style="font-size: 1.5rem; font-weight: 700; color: var(--status-success);">0</div>
-                        </div>
-                        <div class="card" style="padding: 1rem; text-align: center;">
-                            <div style="font-size: 0.85rem; color: var(--text-secondary);">複製其餘檔案</div>
-                            <div id="word2md-stat-copied"
-                                style="font-size: 1.5rem; font-weight: 700; color: var(--status-info);">0</div>
-                        </div>
-                        <div class="card" style="padding: 1rem; text-align: center;">
-                            <div style="font-size: 0.85rem; color: var(--text-secondary);">失敗數</div>
-                            <div id="word2md-stat-failed"
-                                style="font-size: 1.5rem; font-weight: 700; color: var(--brand-primary);">0</div>
-                        </div>
-                    </div>
-
-                    <!-- Log console -->
-                    <div class="card batch-console">
-                        <h3 class="section-title"
-                            style="font-size: 0.95rem; margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center;">
-                            <span><i data-lucide="terminal"></i> 執行日誌</span>
-                            <button id="btn-word2md-clear-console" class="btn btn-secondary btn-sm"
-                                style="padding: 2px 8px; font-size: 0.75rem;">清除日誌</button>
-                        </h3>
-                        <div class="console-output" id="word2md-console-output" style="height: 250px;">
-                            [系統] 等待任務啟動...
-                        </div>
-                    </div>
-                </section>
-            </div>
-        </div>
-
-        <!-- AI Transcription Audio Transcoding Section Wrapper -->
-        <div id="transcode-ai-audio-section-container" style="display: none;">
-            <div class="word2md-grid">
-                <!-- Configuration panel -->
-                <aside class="word2md-config card">
-                    <h2 class="section-title"><i data-lucide="mic"></i> AI 逐字稿音訊轉檔設定</h2>
-
-                    <div class="form-group" style="margin-bottom: 1.25rem;">
-                        <label for="ai-audio-preset">最佳化預設模式 (Preset)</label>
-                        <select id="ai-audio-preset" class="form-control">
-                            <option value="whisper">🤖 OpenAI Whisper API 最優化 (&lt;25MB, 16kHz 單聲道 MP3)</option>
-                            <option value="lightweight">⚡ 超輕量語音模式 (64kbps MP3, 體積極小清晰)</option>
-                            <option value="wav_mono">🎙️ 無損 16kHz 單聲道 WAV (標準 ASR A.I. 辨識)</option>
-                            <option value="custom">⚙️ 自訂高階格式與參數</option>
-                        </select>
-                        <small style="color: var(--text-muted); font-size: 0.8rem; margin-top: 0.25rem;">
-                            預設針對 AI 語音辨識優化人聲頻率 (16kHz Mono)，可減少 80%+ 檔案大小，提高 API 上傳速度。
-                        </small>
-                    </div>
-
-                    <!-- Custom parameters box (only active/visible when custom selected) -->
-                    <div id="ai-audio-custom-container" style="display: none; background: rgba(0,0,0,0.02); padding: 0.75rem; border-radius: 8px; border: 1px solid rgba(0,0,0,0.05); margin-bottom: 1.25rem;">
-                        <div class="form-group" style="margin-bottom: 0.75rem;">
-                            <label for="ai-audio-target-format">導出格式</label>
-                            <select id="ai-audio-target-format" class="form-control">
-                                <option value="mp3">MP3</option>
-                                <option value="m4a">M4A (AAC)</option>
-                                <option value="wav">WAV (PCM)</option>
-                                <option value="ogg">OGG (Vorbis)</option>
-                            </select>
-                        </div>
-                        <div class="form-group" style="margin-bottom: 0.75rem;">
-                            <label for="ai-audio-sample-rate">取樣率 (Sample Rate)</label>
-                            <select id="ai-audio-sample-rate" class="form-control">
-                                <option value="16000">16000 Hz (語音辨識標準)</option>
-                                <option value="24000">24000 Hz</option>
-                                <option value="44100">44100 Hz (CD 品質)</option>
-                                <option value="keep">保持原檔取樣率</option>
-                            </select>
-                        </div>
-                        <div class="form-group" style="margin-bottom: 0.75rem;">
-                            <label for="ai-audio-channels">聲道 (Channels)</label>
-                            <select id="ai-audio-channels" class="form-control">
-                                <option value="1">單聲道 (Mono, 節省一半大小)</option>
-                                <option value="2">雙聲道 (Stereo)</option>
-                                <option value="keep">保持原聲道</option>
-                            </select>
-                        </div>
-                        <div class="form-group" style="margin-bottom: 0.75rem;">
-                            <label for="ai-audio-bitrate">音訊位元率 (Bitrate)</label>
-                            <select id="ai-audio-bitrate" class="form-control">
-                                <option value="64">64 kbps (推薦: 語音清晰)</option>
-                                <option value="32">32 kbps (極高壓縮率)</option>
-                                <option value="128">128 kbps (標準音質)</option>
-                                <option value="192">192 kbps (高品質)</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label for="ai-audio-max-size">檔案大小限制</label>
-                            <select id="ai-audio-max-size" class="form-control">
-                                <option value="25">限制 25MB 以內 (Whisper API 上限)</option>
-                                <option value="10">限制 10MB 以內</option>
-                                <option value="5">限制 5MB 以內</option>
-                                <option value="none">不限制</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="form-group" style="margin-bottom: 1.25rem;">
-                        <label>GPU 硬體加速狀態</label>
-                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem;">
-                            <span class="gpu-status-dot" id="gpu-status-dot-ai-audio"
-                                style="width: 10px; height: 10px; border-radius: 50%; background-color: var(--text-muted); display: inline-block;"></span>
-                            <span id="gpu-status-text-ai-audio"
-                                style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary);">偵測中...</span>
-                        </div>
-                    </div>
-
-                    <div class="form-actions"
-                        style="margin-top: 1.5rem; display: flex; flex-direction: column; gap: 0.5rem;">
-                        <button id="btn-ai-audio-start" class="btn btn-primary btn-block" disabled><i
-                                data-lucide="play"></i> 開始轉檔為 AI 逐字稿格式</button>
-                    </div>
-                </aside>
-
-                <!-- Upload and Status Monitor -->
-                <section class="word2md-monitor">
-                    <div class="card drag-drop-card" id="drop-zone-ai-audio"
-                        style="border: 2px dashed #cbd5e1; padding: 3rem; text-align: center; cursor: pointer; transition: all 0.3s ease; border-radius: var(--border-radius); background: rgba(255, 255, 255, 0.4); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 250px;">
-                        <div class="drag-drop-content">
-                            <div class="upload-icon" style="margin-bottom: 1rem;"><i data-lucide="upload-cloud"
-                                    style="width: 48px; height: 48px; stroke-width: 1.5; color: var(--text-muted);"></i>
-                            </div>
-                            <h3 style="font-size: 1.25rem; margin-bottom: 0.5rem; color: var(--text-primary);">拖曳音訊/視訊檔案至此處</h3>
-                            <p style="margin-bottom: 0.5rem; color: var(--text-muted);">或</p>
-                            <button id="btn-select-file-ai-audio" class="btn btn-secondary">選擇音訊/視訊檔案</button>
-                            <input type="file" id="file-input-ai-audio" accept="audio/*,video/*,.mp3,.wav,.m4a,.aac,.flac,.ogg,.webm,.mp4,.mov,.mkv"
-                                style="display: none;">
-                            <p class="file-limits"
-                                style="margin-top: 0.75rem; font-size: 0.85rem; color: var(--text-muted);">
-                                支援 MP3, WAV, M4A, AAC, FLAC, OGG, MP4, MOV, MKV 等各種格式
-                            </p>
-                        </div>
-                    </div>
-
-                    <!-- Selected file info -->
-                    <div class="card file-info-card" id="selected-file-info-ai-audio"
-                        style="display: none; margin-top: 1rem; padding: 1rem;">
-                        <h3 class="section-title" style="font-size: 0.95rem; margin-bottom: 0.5rem;"><i
-                                data-lucide="file-check"></i> 已選擇的檔案</h3>
-                        <div class="file-details"
-                            style="display: flex; justify-content: space-between; align-items: center;">
-                            <span class="file-name" id="selected-file-name-ai-audio"
-                                style="font-weight: 500; color: var(--text-primary);">檔案名稱.mp3</span>
-                            <span class="file-size" id="selected-file-size-ai-audio" style="color: var(--text-muted);">0.00
-                                MB</span>
-                        </div>
-                    </div>
-
-                    <!-- Progress console -->
-                    <div class="card extract-progress-card" id="ai-audio-progress-container"
-                        style="display: none; margin-top: 1rem; border-color: var(--brand-secondary); background-color: rgba(37, 99, 235, 0.02); padding: 1rem;">
-                        <div
-                            style="display: flex; justify-content: space-between; align-items: center; font-weight: 500; font-size: 0.9rem;">
-                            <span id="ai-audio-progress-text">正在上傳並處理音訊...</span>
-                        </div>
-                        <div
-                            style="width: 100%; height: 8px; background-color: #e2e8f0; border-radius: 4px; margin-top: 0.5rem; overflow: hidden; position: relative;">
-                            <div id="ai-audio-progress-bar"
-                                style="width: 0%; height: 100%; background-color: var(--brand-secondary); transition: var(--transition-smooth);">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Result stats & Download -->
-                    <div class="card" id="ai-audio-result-container" style="display: none; margin-top: 1rem; padding: 1.25rem;">
-                        <h3 class="section-title" style="font-size: 1rem; color: var(--status-success); margin-bottom: 0.75rem;"><i data-lucide="check-circle"></i> 音訊轉檔完成！已最佳化為 AI ASR 格式</h3>
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
-                            <div style="background: rgba(0,0,0,0.03); padding: 0.75rem; border-radius: 6px; text-align: center;">
-                                <div style="font-size: 0.8rem; color: var(--text-muted);">原檔大小</div>
-                                <div id="ai-audio-orig-size" style="font-weight: 600; font-size: 1.1rem; color: var(--text-primary);">0 MB</div>
-                            </div>
-                            <div style="background: rgba(0,0,0,0.03); padding: 0.75rem; border-radius: 6px; text-align: center;">
-                                <div style="font-size: 0.8rem; color: var(--text-muted);">轉檔後大小</div>
-                                <div id="ai-audio-new-size" style="font-weight: 600; font-size: 1.1rem; color: var(--brand-secondary);">0 MB</div>
-                            </div>
-                            <div style="background: rgba(0,0,0,0.03); padding: 0.75rem; border-radius: 6px; text-align: center;">
-                                <div style="font-size: 0.8rem; color: var(--text-muted);">瘦身減幅</div>
-                                <div id="ai-audio-saved-ratio" style="font-weight: 600; font-size: 1.1rem; color: var(--status-success);">0%</div>
-                            </div>
-                        </div>
-                        <a id="btn-download-ai-audio" class="btn btn-primary btn-block" style="text-align: center; text-decoration: none;" download><i data-lucide="download"></i> 下載 AI 辨識最佳化音訊</a>
-                    </div>
-                </section>
-            </div>
-        </div>
-
-        <!-- MP4 Audio Extraction Section Wrapper -->
-        <div id="extract-audio-section-container" style="display: none;">
-
-            <div class="word2md-grid">
-                <!-- Configuration panel -->
-                <aside class="word2md-config card">
-                    <h2 class="section-title"><i data-lucide="settings"></i> MP4 音訊萃取設定</h2>
-
-                    <div class="form-group" style="margin-bottom: 1.25rem;">
-                        <label for="extract-target-format">導出目標格式</label>
-                        <select id="extract-target-format" class="form-control">
-                            <option value="auto">自動 (保留原生 MP3/WAV/M4A，其餘轉 MP3)</option>
-                            <option value="mp3">強制轉為 MP3</option>
-                            <option value="wav">強制轉為 WAV</option>
-                        </select>
-                        <small style="color: var(--text-muted); font-size: 0.8rem; margin-top: 0.25rem;">
-                            預設自動格式：若音軌原生即為 AI 支援的格式 (MP3/WAV/M4A) 則零轉檔無損導出，其餘轉檔為 MP3。
-                        </small>
-                    </div>
-
-                    <div class="form-group" style="margin-bottom: 1.25rem;">
-                        <label for="extract-max-size">限制導出大小 (控制導出音訊)</label>
-                        <select id="extract-max-size" class="form-control">
-                            <option value="none">無限制 (維持最優音質)</option>
-                            <option value="25">控制在 25MB 以內 (適合 OpenAI Whisper 等 API 限制)</option>
-                            <option value="10">控制在 10MB 以內</option>
-                            <option value="5">控制在 5MB 以內</option>
-                            <option value="custom">自訂限制大小 (MB)</option>
-                        </select>
-                        <div id="custom-size-input-container" style="display: none; margin-top: 0.5rem;">
-                            <input type="number" id="extract-custom-size" class="form-control"
-                                placeholder="輸入限制大小 (例如: 15)" min="1">
-                        </div>
-                        <small style="color: var(--text-muted); font-size: 0.8rem; margin-top: 0.25rem;">
-                            開啟後，若萃取出的原生音訊超出限制，系統將自動計算最優 Bitrate 進行壓縮轉檔。
-                        </small>
-                    </div>
-
-                    <div class="form-group" style="margin-bottom: 1.25rem;">
-                        <label>GPU 硬體加速狀態</label>
-                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem;">
-                            <span class="gpu-status-dot" id="gpu-status-dot-audio"
-                                style="width: 10px; height: 10px; border-radius: 50%; background-color: var(--text-muted); display: inline-block;"></span>
-                            <span id="gpu-status-text-audio"
-                                style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary);">偵測中...</span>
-                        </div>
-                    </div>
-
-                    <div class="form-actions"
-                        style="margin-top: 1.5rem; display: flex; flex-direction: column; gap: 0.5rem;">
-                        <button id="btn-extract-start" class="btn btn-primary btn-block" disabled><i
-                                data-lucide="play"></i> 開始萃取音訊</button>
-                    </div>
-                </aside>
-
-                <!-- Upload and Status Monitor -->
-                <section class="word2md-monitor">
-                    <div class="card drag-drop-card" id="drop-zone"
-                        style="border: 2px dashed #cbd5e1; padding: 3rem; text-align: center; cursor: pointer; transition: all 0.3s ease; border-radius: var(--border-radius); background: rgba(255, 255, 255, 0.4); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 250px;">
-                        <div class="drag-drop-content">
-                            <div class="upload-icon" style="margin-bottom: 1rem;"><i data-lucide="upload-cloud"
-                                    style="width: 48px; height: 48px; stroke-width: 1.5; color: var(--text-muted);"></i>
-                            </div>
-                            <h3 style="font-size: 1.25rem; margin-bottom: 0.5rem; color: var(--text-primary);">拖曳 MP4
-                                影片至此處</h3>
-                            <p style="margin-bottom: 0.5rem; color: var(--text-muted);">或</p>
-                            <button id="btn-select-file" class="btn btn-secondary">選擇 MP4 檔案</button>
-                            <input type="file" id="file-input" accept="video/mp4,audio/mp4" style="display: none;">
-                            <p class="file-limits"
-                                style="margin-top: 0.75rem; font-size: 0.85rem; color: var(--text-muted);">
-                                支援所有的 MP4 檔案，導入視訊檔案無大小限制
-                            </p>
-                        </div>
-                    </div>
-
-                    <!-- Selected file info -->
-                    <div class="card file-info-card" id="selected-file-info"
-                        style="display: none; margin-top: 1rem; padding: 1rem;">
-                        <h3 class="section-title" style="font-size: 0.95rem; margin-bottom: 0.5rem;"><i
-                                data-lucide="file-check"></i> 已選擇的檔案</h3>
-                        <div class="file-details"
-                            style="display: flex; justify-content: space-between; align-items: center;">
-                            <span class="file-name" id="selected-file-name"
-                                style="font-weight: 500; color: var(--text-primary);">檔案名稱.mp4</span>
-                            <span class="file-size" id="selected-file-size" style="color: var(--text-muted);">0.00
-                                MB</span>
-                        </div>
-                    </div>
-
-                    <!-- Progress console -->
-                    <div class="card extract-progress-card" id="extract-progress-container"
-                        style="display: none; margin-top: 1rem; border-color: var(--brand-secondary); background-color: rgba(37, 99, 235, 0.02); padding: 1rem;">
-                        <div
-                            style="display: flex; justify-content: space-between; align-items: center; font-weight: 500; font-size: 0.9rem;">
-                            <span id="extract-progress-text">正在上傳並萃取音訊...</span>
-                        </div>
-                        <div
-                            style="width: 100%; height: 8px; background-color: #e2e8f0; border-radius: 4px; margin-top: 0.5rem; overflow: hidden; position: relative;">
-                            <div id="extract-progress-bar"
-                                style="width: 0%; height: 100%; background-color: var(--brand-secondary); transition: var(--transition-smooth);">
-                            </div>
-                        </div>
-                    </div>
-                </section>
-            </div>
-        </div>
-
-        <!-- MP4 Video Compression Section Wrapper -->
-        <div id="compress-video-section-container" style="display: none;">
-            <div class="word2md-grid">
-                <!-- Configuration panel -->
-                <aside class="word2md-config card">
-                    <h2 class="section-title"><i data-lucide="settings"></i> MP4 視訊壓縮設定</h2>
-
-                    <div class="form-group" style="margin-bottom: 1.25rem;">
-                        <label for="compress-mode">壓縮最佳化模式</label>
-                        <select id="compress-mode" class="form-control">
-                            <option value="ai_optimal">最適合 AI 處理設定 (720p/480p 寬度，15-24fps 影格率，相容性最優)</option>
-                            <option value="standard">標準平衡壓縮 (1080p，30fps，維持一般觀看畫質)</option>
-                        </select>
-                        <small style="color: var(--text-muted); font-size: 0.8rem; margin-top: 0.25rem;">
-                            最適合 AI 處理設定：自動依據大小限制調降影格率 (15fps) 與解析度 (480p/720p)，確保在極低容量下依然保留 AI 辨識的核心畫面品質。
-                        </small>
-                    </div>
-
-                    <div class="form-group" style="margin-bottom: 1.25rem;">
-                        <label>導出大小限制</label>
-                        <div class="form-control"
-                            style="background-color: rgba(16, 185, 129, 0.05); border-color: var(--status-success); color: var(--status-success); font-weight: 600; display: flex; align-items: center; justify-content: space-between;">
-                            <span><i data-lucide="lock"></i> 強制限制 200MB 以內</span>
-                            <span
-                                style="font-size: 0.8rem; background-color: var(--status-success); color: white; padding: 2px 6px; border-radius: 4px;">安全限制:
-                                190MB</span>
-                        </div>
-                        <small style="color: var(--text-muted); font-size: 0.8rem; margin-top: 0.25rem;">
-                            視訊壓縮將保證導出檔案嚴格低於 200MB。對導入影片大小無限制。
-                        </small>
-                    </div>
-
-                    <div class="form-group" style="margin-bottom: 1.25rem;">
-                        <label>GPU 硬體加速狀態</label>
-                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem;">
-                            <span class="gpu-status-dot" id="gpu-status-dot-video"
-                                style="width: 10px; height: 10px; border-radius: 50%; background-color: var(--text-muted); display: inline-block;"></span>
-                            <span id="gpu-status-text-video"
-                                style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary);">偵測中...</span>
-                        </div>
-                    </div>
-
-                    <div class="form-actions"
-                        style="margin-top: 1.5rem; display: flex; flex-direction: column; gap: 0.5rem;">
-                        <button id="btn-compress-start" class="btn btn-primary btn-block" disabled><i
-                                data-lucide="play"></i> 開始壓縮視訊</button>
-                    </div>
-                </aside>
-
-                <!-- Upload and Status Monitor -->
-                <section class="word2md-monitor">
-                    <div class="card drag-drop-card" id="drop-zone-video"
-                        style="border: 2px dashed #cbd5e1; padding: 3rem; text-align: center; cursor: pointer; transition: all 0.3s ease; border-radius: var(--border-radius); background: rgba(255, 255, 255, 0.4); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 250px;">
-                        <div class="drag-drop-content">
-                            <div class="upload-icon" style="margin-bottom: 1rem;"><i data-lucide="upload-cloud"
-                                    style="width: 48px; height: 48px; stroke-width: 1.5; color: var(--text-muted);"></i>
-                            </div>
-                            <h3 style="font-size: 1.25rem; margin-bottom: 0.5rem; color: var(--text-primary);">拖曳 MP4
-                                影片至此處</h3>
-                            <p style="margin-bottom: 0.5rem; color: var(--text-muted);">或</p>
-                            <button id="btn-select-file-video" class="btn btn-secondary">選擇 MP4 檔案</button>
-                            <input type="file" id="file-input-video" accept="video/mp4,video/x-matroska,video/quicktime"
-                                style="display: none;">
-                            <p class="file-limits"
-                                style="margin-top: 0.75rem; font-size: 0.85rem; color: var(--text-muted);">
-                                支援所有的 MP4 / MKV / MOV 影片，導入視訊檔案無大小限制
-                            </p>
-                        </div>
-                    </div>
-
-                    <!-- Selected file info -->
-                    <div class="card file-info-card" id="selected-file-info-video"
-                        style="display: none; margin-top: 1rem; padding: 1rem;">
-                        <h3 class="section-title" style="font-size: 0.95rem; margin-bottom: 0.5rem;"><i
-                                data-lucide="file-check"></i> 已選擇的影片</h3>
-                        <div class="file-details"
-                            style="display: flex; justify-content: space-between; align-items: center;">
-                            <span class="file-name" id="selected-file-name-video"
-                                style="font-weight: 500; color: var(--text-primary);">檔案名稱.mp4</span>
-                            <span class="file-size" id="selected-file-size-video" style="color: var(--text-muted);">0.00
-                                MB</span>
-                        </div>
-                    </div>
-
-                    <!-- Progress console -->
-                    <div class="card extract-progress-card" id="compress-progress-container"
-                        style="display: none; margin-top: 1rem; border-color: var(--brand-secondary); background-color: rgba(37, 99, 235, 0.02); padding: 1rem;">
-                        <div
-                            style="display: flex; justify-content: space-between; align-items: center; font-weight: 500; font-size: 0.9rem;">
-                            <span id="compress-progress-text">正在上傳並壓縮影片...</span>
-                        </div>
-                        <div
-                            style="width: 100%; height: 8px; background-color: #e2e8f0; border-radius: 4px; margin-top: 0.5rem; overflow: hidden; position: relative;">
-                            <div id="compress-progress-bar"
-                                style="width: 0%; height: 100%; background-color: var(--brand-secondary); transition: var(--transition-smooth);">
-                            </div>
-                        </div>
-                    </div>
-                </section>
-            </div>
-        </div>
-
-        <!-- Image Compression Section Wrapper -->
-        <div id="compress-image-section-container" style="display: none;">
-            <div class="word2md-grid">
-                <!-- Configuration panel -->
-                <aside class="word2md-config card">
-                    <h2 class="section-title"><i data-lucide="settings"></i> 圖片批次壓縮設定</h2>
-
-                    <div class="form-group" style="margin-bottom: 1.25rem;">
-                        <label for="compress-image-folder-path">本機資料夾路徑</label>
-                        <input type="text" id="compress-image-folder-path" class="form-control"
-                            placeholder="例如: C:\Users\User\Pictures">
-                        <small style="color: var(--text-muted); font-size: 0.8rem; margin-top: 0.25rem;">
-                            請輸入包含圖片檔案的本機資料夾絕對路徑。系統將會遞迴處理至最底層。
-                        </small>
-                    </div>
-
-                    <div class="form-group" style="margin-bottom: 1.25rem;">
-                        <label for="compress-image-max-edge">限制長邊最大像素 (長寬比不變)</label>
-                        <select id="compress-image-max-edge" class="form-control">
-                            <option value="1568">1568px (最適合 Claude 3.5 / Gemini 視覺模型)</option>
-                            <option value="1024">1024px (平衡效能與細節)</option>
-                            <option value="768">768px (極限壓縮，適合一般 OCR)</option>
-                        </select>
-                    </div>
-
-                    <div class="form-group" style="margin-bottom: 1.25rem;">
-                        <label for="compress-image-quality">壓縮品質 (Quality)</label>
-                        <select id="compress-image-quality" class="form-control">
-                            <option value="85">85 (推薦：兼顧清晰度與小體積)</option>
-                            <option value="90">90 (高品質：適合精細文字)</option>
-                            <option value="75">75 (高壓縮比：適合大型圖檔)</option>
-                        </select>
-                    </div>
-
-                    <div class="form-group" style="margin-bottom: 1.25rem;">
-                        <label>進階設定</label>
-                        <div class="checkbox-option">
-                            <input type="checkbox" id="compress-image-convert-png" checked>
-                            <label for="compress-image-convert-png">強制將 PNG / BMP / TIFF 轉為 JPEG (大幅減小體積)</label>
-                        </div>
-                    </div>
-
-                    <div class="form-group" style="margin-bottom: 1.25rem;">
-                        <label><i data-lucide="alert-triangle"
-                                style="width: 14px; height: 14px; margin-right: 4px; vertical-align: middle;"></i>
-                            安全警告</label>
-                        <div class="form-control"
-                            style="background-color: rgba(225, 29, 72, 0.05); border-color: var(--brand-primary); color: var(--brand-primary); font-size: 0.85rem; font-weight: 500;">
-                            此操作將<strong>直接取代/覆寫</strong>原檔案！建議在執行前先備份您的資料夾。
-                        </div>
-                    </div>
-
-                    <div class="form-actions"
-                        style="margin-top: 1.5rem; display: flex; flex-direction: column; gap: 0.5rem;">
-                        <button id="btn-compress-image-start" class="btn btn-primary btn-block"><i
-                                data-lucide="play"></i> 開始圖片壓縮</button>
-                        <button id="btn-compress-image-stop" class="btn btn-danger btn-block" disabled><i
-                                data-lucide="square"></i> 停止壓縮</button>
-                    </div>
-                </aside>
-
-                <!-- Monitoring Dashboard -->
-                <section class="word2md-monitor">
-                    <div class="results-header card">
-                        <div class="results-stat">
-                            任務進度：<span id="compress-image-stat-progress">未開始</span>
-                        </div>
-                        <div style="display: flex; align-items: center; gap: 10px;">
-                            <div id="compress-image-overall-progress"
-                                style="width: 150px; height: 8px; background-color: #e2e8f0; border-radius: 4px; overflow: hidden; position: relative;">
-                                <div id="compress-image-overall-progress-bar"
-                                    style="width: 0%; height: 100%; background-color: var(--brand-secondary); transition: var(--transition-smooth);">
+                            <div id="batch-progress-container" class="card sub-panel-card" style="display: none; margin-bottom: 0;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 0.88rem;">
+                                    <span id="batch-progress-text">正在準備批次下載...</span>
+                                    <span id="batch-progress-count" style="font-variant-numeric: tabular-nums;">0 / 0</span>
+                                </div>
+                                <div class="progress-track" style="margin-top: 0.55rem;">
+                                    <div id="batch-progress-bar" class="progress-fill"></div>
                                 </div>
                             </div>
-                        </div>
-                    </div>
 
-                    <!-- Statistics Card -->
-                    <div class="word2md-stats-row"
-                        style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1rem; margin-top: 1rem; margin-bottom: 1rem;">
-                        <div class="card" style="padding: 1rem; text-align: center;">
-                            <div style="font-size: 0.85rem; color: var(--text-secondary);">偵測圖片數</div>
-                            <div id="compress-image-stat-total"
-                                style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary);">0</div>
-                        </div>
-                        <div class="card" style="padding: 1rem; text-align: center;">
-                            <div style="font-size: 0.85rem; color: var(--text-secondary);">成功壓縮數</div>
-                            <div id="compress-image-stat-converted"
-                                style="font-size: 1.5rem; font-weight: 700; color: var(--status-success);">0</div>
-                        </div>
-                        <div class="card" style="padding: 1rem; text-align: center;">
-                            <div style="font-size: 0.85rem; color: var(--text-secondary);">已節省容量</div>
-                            <div id="compress-image-stat-saved"
-                                style="font-size: 1.5rem; font-weight: 700; color: var(--status-info);">0.00 MB</div>
-                        </div>
-                        <div class="card" style="padding: 1rem; text-align: center;">
-                            <div style="font-size: 0.85rem; color: var(--text-secondary);">失敗數</div>
-                            <div id="compress-image-stat-failed"
-                                style="font-size: 1.5rem; font-weight: 700; color: var(--brand-primary);">0</div>
-                        </div>
-                    </div>
+                            <div class="loading-spinner" id="loading-spinner" style="display: none;">
+                                <div class="spinner"></div>
+                                <p>正在爬取 YouTube 資料，請稍候...</p>
+                            </div>
 
-                    <!-- Log console -->
-                    <div class="card batch-console">
-                        <h3 class="section-title"
-                            style="font-size: 0.95rem; margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center;">
-                            <span><i data-lucide="terminal"></i> 執行日誌</span>
-                            <button id="btn-compress-image-clear-console" class="btn btn-secondary btn-sm"
-                                style="padding: 2px 8px; font-size: 0.75rem;">清除日誌</button>
-                        </h3>
-                        <div class="console-output" id="compress-image-console-output" style="height: 250px;">
-                            [系統] 等待任務啟動...
-                        </div>
-                    </div>
-                </section>
-            </div>
-        </div>
-
-        <!-- Twitter/X Video Download Section Wrapper -->
-        <div id="twitter-section-container" style="display: none;">
-            <div class="word2md-grid">
-                <!-- Configuration panel -->
-                <aside class="word2md-config card">
-                    <h2 class="section-title"><i data-lucide="twitter"></i> Twitter/X 影片下載設定</h2>
-                    <div class="form-group" style="margin-bottom: 1.25rem;">
-                        <label for="twitter-folder-path">儲存資料夾路徑 (選填，自動記憶)</label>
-                        <input type="text" id="twitter-folder-path" class="form-control"
-                            placeholder="預設為 downloads 資料夾，例如: D:\Videos\Twitter">
-                        <small style="color: var(--text-muted); font-size: 0.8rem; margin-top: 0.25rem;">
-                            請輸入儲存影片的本機絕對路徑。留空則自動下載儲存至本工具的 <code>downloads</code> 資料夾。
-                        </small>
-                    </div>
-
-                    <div class="form-group" style="margin-bottom: 1.25rem;">
-                        <label for="twitter-urls">Twitter / X 影片網址 (支援單一或批次，每行一個)</label>
-                        <textarea id="twitter-urls" class="form-control" rows="8"
-                            placeholder="請貼上 Twitter / X 推文網址，支援每行一個網址...&#10;例如：&#10;https://x.com/hot_mom90/status/2083885535676842158&#10;https://x.com/username/status/1234567890/video/1"></textarea>
-                    </div>
-
-                    <div class="form-actions"
-                        style="margin-top: 1.5rem; display: flex; flex-direction: column; gap: 0.5rem;">
-                        <button id="btn-twitter-start" class="btn btn-primary btn-block"><i data-lucide="download"></i>
-                            開始批次下載影片</button>
-                        <button id="btn-twitter-stop" class="btn btn-danger btn-block" disabled><i
-                                data-lucide="square"></i> 停止下載</button>
-                    </div>
-                </aside>
-
-                <!-- Monitoring Dashboard -->
-                <section class="word2md-monitor">
-                    <div class="results-header card">
-                        <div class="results-stat">
-                            任務進度：<span id="twitter-stat-progress">未開始</span>
-                        </div>
-                        <div style="display: flex; align-items: center; gap: 10px;">
-                            <div id="twitter-overall-progress"
-                                style="width: 150px; height: 8px; background-color: #e2e8f0; border-radius: 4px; overflow: hidden; position: relative;">
-                                <div id="twitter-overall-progress-bar"
-                                    style="width: 0%; height: 100%; background-color: var(--brand-secondary); transition: var(--transition-smooth);">
+                            <div class="video-list" id="video-list-container">
+                                <div class="no-results">
+                                    <p>請在上方輸入搜尋條件，並點擊「開始搜尋」</p>
                                 </div>
                             </div>
-                        </div>
+                        </section>
                     </div>
+                </div>
 
-                    <!-- Statistics Card -->
-                    <div class="word2md-stats-row"
-                        style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1rem; margin-top: 1rem; margin-bottom: 1rem;">
-                        <div class="card" style="padding: 1rem; text-align: center;">
-                            <div style="font-size: 0.85rem; color: var(--text-secondary);">總網址數</div>
-                            <div id="twitter-stat-total"
-                                style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary);">0</div>
-                        </div>
-                        <div class="card" style="padding: 1rem; text-align: center;">
-                            <div style="font-size: 0.85rem; color: var(--text-secondary);">成功下載數</div>
-                            <div id="twitter-stat-success"
-                                style="font-size: 1.5rem; font-weight: 700; color: var(--status-success);">0</div>
-                        </div>
-                        <div class="card" style="padding: 1rem; text-align: center;">
-                            <div style="font-size: 0.85rem; color: var(--text-secondary);">失敗數</div>
-                            <div id="twitter-stat-failed"
-                                style="font-size: 1.5rem; font-weight: 700; color: var(--brand-primary);">0</div>
-                        </div>
-                    </div>
-
-                    <!-- Log console -->
-                    <div class="card batch-console">
-                        <h3 class="section-title"
-                            style="font-size: 0.95rem; margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center;">
-                            <span><i data-lucide="terminal"></i> 執行日誌</span>
-                            <button id="btn-twitter-clear-console" class="btn btn-secondary btn-sm"
-                                style="padding: 2px 8px; font-size: 0.75rem;">清除日誌</button>
-                        </h3>
-                        <div class="console-output" id="twitter-console-output" style="height: 250px;">
-                            [系統] 等待任務啟動...
-                        </div>
-                    </div>
-                </section>
-            </div>
-        </div>
-
-        <!-- Batch Section Wrapper -->
-        <div id="batch-section-container" style="display: none;">
-            <div class="batch-grid">
-                <!-- Configuration panel -->
-                <aside class="batch-config card">
-                    <h2 class="section-title"><i data-lucide="settings"></i> 批次與自動化設定</h2>
-                    <div class="form-group">
-                        <label for="batch-keywords">搜尋關鍵字 (每行一個)</label>
-                        <textarea id="batch-keywords" class="form-control" rows="8"
-                            placeholder="請輸入搜尋關鍵字，以換行區隔...&#10;例如：&#10;Python 教學&#10;機器學習入門"></textarea>
-                    </div>
-
-                    <div class="filter-group" style="margin-top: 1rem;">
-                        <label>自動化執行項目</label>
-                        <div class="checkbox-option">
-                            <input type="checkbox" id="batch-opt-save-urls" checked>
-                            <label for="batch-opt-save-urls">儲存有字幕影片網址成 <code>yt-url.txt</code></label>
-                        </div>
-                        <div class="checkbox-option">
-                            <input type="checkbox" id="batch-opt-download-mp3" checked>
-                            <label for="batch-opt-download-mp3">自動下載無字幕影片音訊（原生格式，零轉檔）</label>
-                        </div>
-                        <div class="checkbox-option">
-                            <input type="checkbox" id="batch-opt-download-pdf" checked>
-                            <label for="batch-opt-download-pdf">自動搜尋並下載首本 <code>PDF</code> 書籍</label>
-                        </div>
-                    </div>
-
-                    <div class="form-group limit-group" style="margin-top: 1rem;">
-                        <label for="batch-results-limit">YouTube 搜尋影片數量限制</label>
-                        <input type="number" id="batch-results-limit" class="form-control" value="20" min="1" max="100"
-                            placeholder="例如: 20">
-                    </div>
-
-                    <div class="form-group limit-group" style="margin-top: 1rem;">
-                        <label for="batch-concurrency">並行關鍵字數（流量控制）</label>
-                        <input type="number" id="batch-concurrency" class="form-control" value="2" min="1" max="5"
-                            placeholder="建議 2–3，避免 YouTube 限流">
-                        <small style="color: var(--text-muted); font-size: 0.8rem;">同時處理多個關鍵字可加速，但過高可能觸發 YouTube 429
-                            限流</small>
-                    </div>
-
-                    <div class="form-group cookies-group" style="margin-top: 1rem;">
-                        <label for="batch-cookies-browser">Cookie 來源瀏覽器</label>
-                        <select id="batch-cookies-browser" class="form-control">
-                            <option value="none">不使用 Cookie</option>
-                            <option value="cookies.txt">專案目錄下的 cookies.txt 檔案</option>
-                            <option value="chrome">Chrome</option>
-                            <option value="safari">Safari</option>
-                            <option value="firefox">Firefox</option>
-                            <option value="edge">Edge</option>
-                            <option value="brave">Brave</option>
-                            <option value="opera">Opera</option>
-                            <option value="vivaldi">Vivaldi</option>
-                        </select>
-                    </div>
-
-                    <div class="form-actions"
-                        style="margin-top: 1.5rem; display: flex; flex-direction: column; gap: 0.5rem;">
-                        <button id="btn-batch-start" class="btn btn-primary btn-block"><i data-lucide="play"></i>
-                            開始批次搜尋與自動化</button>
-                        <button id="btn-batch-stop" class="btn btn-danger btn-block" disabled><i
-                                data-lucide="square"></i> 停止執行</button>
-                    </div>
-                </aside>
-
-                <!-- Monitoring Dashboard -->
-                <section class="batch-monitor">
-                    <div class="results-header card">
-                        <div class="results-stat">
-                            任務進度：<span id="batch-stat-progress">未開始</span>
-                        </div>
-                        <div style="display: flex; align-items: center; gap: 10px;">
-                            <div id="batch-overall-progress"
-                                style="width: 150px; height: 8px; background-color: #e2e8f0; border-radius: 4px; overflow: hidden; position: relative;">
-                                <div id="batch-overall-progress-bar"
-                                    style="width: 0%; height: 100%; background-color: var(--brand-secondary); transition: var(--transition-smooth);">
-                                </div>
+                <!-- PDF Section Wrapper -->
+                <div id="pdf-section-container" style="display: none;">
+                    <section class="control-panel card">
+                        <div class="search-form">
+                            <div class="form-group query-group" style="flex: 2;">
+                                <label for="pdf-search-query">書籍關鍵字</label>
+                                <input type="text" id="pdf-search-query" class="form-control" placeholder="請輸入書籍名稱或關鍵字...">
+                            </div>
+                            <div class="form-actions">
+                                <button id="btn-pdf-search" class="btn btn-primary"><i data-lucide="search"></i> 搜尋 PDF 書籍</button>
                             </div>
                         </div>
-                    </div>
+                    </section>
 
-                    <div class="batch-task-list" id="batch-task-list-container">
-                        <!-- Individual keyword tasks will be rendered here -->
-                        <div class="no-results">
-                            <p>請在左側輸入關鍵字與設定，然後點選「開始批次搜尋與自動化」</p>
+                    <section class="results-section">
+                        <div class="results-header card">
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <input type="checkbox" id="pdf-toggle-all" class="pdf-checkbox" checked>
+                                <label for="pdf-toggle-all" style="font-size: 0.88rem; font-weight: 600; cursor: pointer; user-select: none;">全選 / 取消全選</label>
+                            </div>
+                            <div class="results-stat">
+                                找到 <span id="pdf-stat-total">0</span> 本書籍
+                            </div>
+                            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                                <button id="btn-pdf-batch-download" class="btn btn-primary btn-sm" disabled>批次下載所選 PDF</button>
+                            </div>
                         </div>
-                    </div>
 
-                    <!-- Log console -->
-                    <div class="card batch-console">
-                        <h3 class="section-title"
-                            style="font-size: 0.95rem; margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center;">
-                            <span><i data-lucide="terminal"></i> 執行日誌</span>
-                            <button id="btn-clear-console" class="btn btn-secondary btn-sm"
-                                style="padding: 2px 8px; font-size: 0.75rem;">清除日誌</button>
-                        </h3>
-                        <div class="console-output" id="batch-console-output">
-                            [系統] 等待任務啟動...
+                        <div id="pdf-batch-progress-container" class="card sub-panel-card" style="display: none; margin-bottom: 0;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 0.88rem;">
+                                <span id="pdf-batch-progress-text">正在準備批次下載...</span>
+                                <span id="pdf-batch-progress-count" style="font-variant-numeric: tabular-nums;">0 / 0</span>
+                            </div>
+                            <div class="progress-track" style="margin-top: 0.55rem;">
+                                <div id="pdf-batch-progress-bar" class="progress-fill"></div>
+                            </div>
                         </div>
+
+                        <div class="loading-spinner" id="pdf-loading-spinner" style="display: none;">
+                            <div class="spinner"></div>
+                            <p>正在爬取網路上的 PDF 書籍檔案，請稍候...</p>
+                        </div>
+
+                        <div class="video-list" id="pdf-list-container">
+                            <div class="no-results">
+                                <p>請在上方輸入搜尋條件，並點擊「搜尋 PDF 書籍」</p>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Word to Markdown Section Wrapper -->
+                <div id="word2md-section-container" style="display: none;">
+                    <div class="word2md-grid">
+                        <aside class="word2md-config card">
+                            <h2 class="section-title"><i data-lucide="file-edit"></i> Word 轉 Markdown 設定</h2>
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label for="word2md-folder-path">本機資料夾路徑</label>
+                                <input type="text" id="word2md-folder-path" class="form-control" placeholder="例如: C:\Users\User\Documents\Docs">
+                                <small style="color: var(--text-muted); font-size: 0.78rem;">
+                                    請輸入包含 Word 檔 (.docx) 的本機資料夾絕對路徑，系統將會遞迴處理至最底層。
+                                </small>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label>轉換設定</label>
+                                <div class="checkbox-option">
+                                    <input type="checkbox" id="word2md-opt-backup" checked disabled>
+                                    <label for="word2md-opt-backup">自動產生複製後的資料夾 <code>_converted</code></label>
+                                </div>
+                                <div class="checkbox-option">
+                                    <input type="checkbox" id="word2md-opt-replace" checked disabled>
+                                    <label for="word2md-opt-replace">取代原 Word 檔案（原檔不保留，其餘保留）</label>
+                                </div>
+                            </div>
+
+                            <div class="form-actions" style="flex-direction: column;">
+                                <button id="btn-word2md-start" class="btn btn-primary btn-block"><i data-lucide="play"></i> 開始資料夾轉換</button>
+                                <button id="btn-word2md-stop" class="btn btn-danger btn-block" disabled><i data-lucide="square"></i> 停止轉換</button>
+                            </div>
+                        </aside>
+
+                        <section class="word2md-monitor">
+                            <div class="results-header card">
+                                <div class="results-stat">
+                                    任務進度：<span id="word2md-stat-progress">未開始</span>
+                                </div>
+                                <div style="width: 160px;">
+                                    <div id="word2md-overall-progress" class="progress-track">
+                                        <div id="word2md-overall-progress-bar" class="progress-fill"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="word2md-stats-row">
+                                <div class="card stat-card">
+                                    <div class="stat-label">偵測總數</div>
+                                    <div id="word2md-stat-total" class="stat-value" style="color: var(--text-primary);">0</div>
+                                </div>
+                                <div class="card stat-card">
+                                    <div class="stat-label">轉換 Word 數</div>
+                                    <div id="word2md-stat-converted" class="stat-value" style="color: var(--status-success);">0</div>
+                                </div>
+                                <div class="card stat-card">
+                                    <div class="stat-label">複製其餘檔案</div>
+                                    <div id="word2md-stat-copied" class="stat-value" style="color: var(--status-info);">0</div>
+                                </div>
+                                <div class="card stat-card">
+                                    <div class="stat-label">失敗數</div>
+                                    <div id="word2md-stat-failed" class="stat-value" style="color: var(--brand-danger);">0</div>
+                                </div>
+                            </div>
+
+                            <div class="card batch-console">
+                                <h3 class="section-title" style="justify-content: space-between; margin-bottom: 0.75rem;">
+                                    <span style="display: flex; align-items: center; gap: 0.45rem;"><i data-lucide="terminal"></i> 執行日誌</span>
+                                    <button id="btn-word2md-clear-console" class="btn btn-secondary btn-sm">清除日誌</button>
+                                </h3>
+                                <div class="console-output" id="word2md-console-output">[系統] 等待任務啟動...</div>
+                            </div>
+                        </section>
                     </div>
-                </section>
-            </div>
+                </div>
+
+                <!-- AI Transcription Audio Transcoding Section Wrapper -->
+                <div id="transcode-ai-audio-section-container" style="display: none;">
+                    <div class="word2md-grid">
+                        <aside class="word2md-config card">
+                            <h2 class="section-title"><i data-lucide="mic"></i> AI 逐字稿音訊轉檔設定</h2>
+
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label for="ai-audio-preset">最佳化預設模式 (Preset)</label>
+                                <select id="ai-audio-preset" class="form-control">
+                                    <option value="whisper">OpenAI / Gemini API 最優化 (&lt;25MB, 16kHz 單聲道 MP3)</option>
+                                    <option value="lightweight">超輕量語音模式 (64kbps MP3, 體積極小清晰)</option>
+                                    <option value="wav_mono">無損 16kHz 單聲道 WAV (標準 ASR AI 辨識)</option>
+                                    <option value="custom">自訂高階格式與參數</option>
+                                </select>
+                                <small style="color: var(--text-muted); font-size: 0.78rem;">
+                                    預設針對 AI 語音辨識優化人聲頻率 (16kHz Mono)，可減少 80%+ 檔案大小，提高 API 上傳速度。
+                                </small>
+                            </div>
+
+                            <div id="ai-audio-custom-container" class="custom-params-box" style="display: none;">
+                                <div class="form-group" style="margin-bottom: 0.7rem;">
+                                    <label for="ai-audio-target-format">導出格式</label>
+                                    <select id="ai-audio-target-format" class="form-control">
+                                        <option value="mp3">MP3</option>
+                                        <option value="m4a">M4A (AAC)</option>
+                                        <option value="wav">WAV (PCM)</option>
+                                        <option value="ogg">OGG (Vorbis)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="margin-bottom: 0.7rem;">
+                                    <label for="ai-audio-sample-rate">取樣率 (Sample Rate)</label>
+                                    <select id="ai-audio-sample-rate" class="form-control">
+                                        <option value="16000">16000 Hz (語音辨識標準)</option>
+                                        <option value="24000">24000 Hz</option>
+                                        <option value="44100">44100 Hz (CD 品質)</option>
+                                        <option value="keep">保持原檔取樣率</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="margin-bottom: 0.7rem;">
+                                    <label for="ai-audio-channels">聲道 (Channels)</label>
+                                    <select id="ai-audio-channels" class="form-control">
+                                        <option value="1">單聲道 (Mono, 節省一半大小)</option>
+                                        <option value="2">雙聲道 (Stereo)</option>
+                                        <option value="keep">保持原聲道</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="margin-bottom: 0.7rem;">
+                                    <label for="ai-audio-bitrate">音訊位元率 (Bitrate)</label>
+                                    <select id="ai-audio-bitrate" class="form-control">
+                                        <option value="64">64 kbps (推薦: 語音清晰)</option>
+                                        <option value="32">32 kbps (極高壓縮率)</option>
+                                        <option value="128">128 kbps (標準音質)</option>
+                                        <option value="192">192 kbps (高品質)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="ai-audio-max-size">檔案大小限制</label>
+                                    <select id="ai-audio-max-size" class="form-control">
+                                        <option value="25">限制 25MB 以內 (Whisper API 上限)</option>
+                                        <option value="10">限制 10MB 以內</option>
+                                        <option value="5">限制 5MB 以內</option>
+                                        <option value="none">不限制</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label>GPU 硬體加速狀態</label>
+                                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                    <span class="gpu-status-dot" id="gpu-status-dot-ai-audio"
+                                        style="width: 10px; height: 10px; border-radius: 50%; background-color: var(--text-muted); display: inline-block;"></span>
+                                    <span id="gpu-status-text-ai-audio" style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary);">偵測中...</span>
+                                </div>
+                            </div>
+
+                            <div class="form-actions" style="flex-direction: column;">
+                                <button id="btn-ai-audio-start" class="btn btn-primary btn-block" disabled><i data-lucide="play"></i> 開始轉檔為 AI 逐字稿格式</button>
+                            </div>
+                        </aside>
+
+                        <section class="word2md-monitor">
+                            <div class="card drag-drop-card" id="drop-zone-ai-audio">
+                                <div class="drag-drop-content">
+                                    <div class="upload-icon" style="margin-bottom: 0.85rem;"><i data-lucide="upload-cloud" style="width: 44px; height: 44px; stroke-width: 1.6; color: var(--brand-primary);"></i></div>
+                                    <h3 style="font-size: 1.15rem; margin-bottom: 0.4rem; color: var(--text-primary);">拖曳音訊 / 視訊檔案至此處</h3>
+                                    <p style="margin-bottom: 0.55rem; color: var(--text-muted); font-size: 0.88rem;">或點擊下方按鈕選取本機檔案</p>
+                                    <button id="btn-select-file-ai-audio" class="btn btn-secondary">選擇音訊 / 視訊檔案</button>
+                                    <input type="file" id="file-input-ai-audio" accept="audio/*,video/*,.mp3,.wav,.m4a,.aac,.flac,.ogg,.webm,.mp4,.mov,.mkv" style="display: none;">
+                                    <p class="file-limits" style="margin-top: 0.75rem; font-size: 0.8rem; color: var(--text-muted);">
+                                        支援 MP3, WAV, M4A, AAC, FLAC, OGG, MP4, MOV, MKV 等各種格式
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="card file-info-card" id="selected-file-info-ai-audio" style="display: none;">
+                                <h3 class="section-title" style="margin-bottom: 0.6rem;"><i data-lucide="file-check"></i> 已選擇的檔案</h3>
+                                <div class="file-details" style="display: flex; justify-content: space-between; align-items: center;">
+                                    <span class="file-name" id="selected-file-name-ai-audio" style="font-weight: 600; color: var(--text-primary);">檔案名稱.mp3</span>
+                                    <span class="file-size" id="selected-file-size-ai-audio" style="color: var(--text-muted); font-variant-numeric: tabular-nums;">0.00 MB</span>
+                                </div>
+                            </div>
+
+                            <div class="card extract-progress-card sub-panel-card" id="ai-audio-progress-container" style="display: none; margin-bottom: 0;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 0.88rem;">
+                                    <span id="ai-audio-progress-text">正在上傳並處理音訊...</span>
+                                </div>
+                                <div class="progress-track" style="margin-top: 0.55rem;">
+                                    <div id="ai-audio-progress-bar" class="progress-fill"></div>
+                                </div>
+                            </div>
+
+                            <div class="card" id="ai-audio-result-container" style="display: none;">
+                                <h3 class="section-title" style="color: var(--status-success); margin-bottom: 0.85rem;"><i data-lucide="check-circle"></i> 音訊轉檔完成！已最佳化為 AI ASR 格式</h3>
+                                <div class="word2md-stats-row" style="margin-bottom: 1rem;">
+                                    <div class="ai-result-metric">
+                                        <div class="stat-label">原檔大小</div>
+                                        <div id="ai-audio-orig-size" style="font-weight: 700; font-size: 1.15rem; color: var(--text-primary);">0 MB</div>
+                                    </div>
+                                    <div class="ai-result-metric">
+                                        <div class="stat-label">轉檔後大小</div>
+                                        <div id="ai-audio-new-size" style="font-weight: 700; font-size: 1.15rem; color: var(--brand-primary);">0 MB</div>
+                                    </div>
+                                    <div class="ai-result-metric">
+                                        <div class="stat-label">瘦身減幅</div>
+                                        <div id="ai-audio-saved-ratio" style="font-weight: 700; font-size: 1.15rem; color: var(--status-success);">0%</div>
+                                    </div>
+                                </div>
+                                <a id="btn-download-ai-audio" class="btn btn-primary btn-block" download><i data-lucide="download"></i> 下載 AI 辨識最佳化音訊</a>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+
+                <!-- MP4 Audio Extraction Section Wrapper -->
+                <div id="extract-audio-section-container" style="display: none;">
+                    <div class="word2md-grid">
+                        <aside class="word2md-config card">
+                            <h2 class="section-title"><i data-lucide="music"></i> MP4 音訊萃取設定</h2>
+
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label for="extract-target-format">導出目標格式</label>
+                                <select id="extract-target-format" class="form-control">
+                                    <option value="auto">自動 (保留原生 MP3/WAV/M4A，其餘轉 MP3)</option>
+                                    <option value="mp3">強制轉為 MP3</option>
+                                    <option value="wav">強制轉為 WAV</option>
+                                </select>
+                                <small style="color: var(--text-muted); font-size: 0.78rem;">
+                                    預設自動格式：若音軌原生即為 AI 支援格式 (MP3/WAV/M4A) 則零轉檔無損導出。
+                                </small>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label for="extract-max-size">限制導出大小 (控制導出音訊)</label>
+                                <select id="extract-max-size" class="form-control">
+                                    <option value="none">無限制 (維持最優音質)</option>
+                                    <option value="25">控制在 25MB 以內 (適合 Whisper 等 API 限制)</option>
+                                    <option value="10">控制在 10MB 以內</option>
+                                    <option value="5">控制在 5MB 以內</option>
+                                    <option value="custom">自訂限制大小 (MB)</option>
+                                </select>
+                                <div id="custom-size-input-container" style="display: none; margin-top: 0.5rem;">
+                                    <input type="number" id="extract-custom-size" class="form-control" placeholder="輸入限制大小 (例如: 15)" min="1">
+                                </div>
+                                <small style="color: var(--text-muted); font-size: 0.78rem;">
+                                    開啟後，若萃取出的原生音訊超出限制，系統將自動計算最優 Bitrate 進行壓縮轉檔。
+                                </small>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label>GPU 硬體加速狀態</label>
+                                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                    <span class="gpu-status-dot" id="gpu-status-dot-audio"
+                                        style="width: 10px; height: 10px; border-radius: 50%; background-color: var(--text-muted); display: inline-block;"></span>
+                                    <span id="gpu-status-text-audio" style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary);">偵測中...</span>
+                                </div>
+                            </div>
+
+                            <div class="form-actions" style="flex-direction: column;">
+                                <button id="btn-extract-start" class="btn btn-primary btn-block" disabled><i data-lucide="play"></i> 開始萃取音訊</button>
+                            </div>
+                        </aside>
+
+                        <section class="word2md-monitor">
+                            <div class="card drag-drop-card" id="drop-zone">
+                                <div class="drag-drop-content">
+                                    <div class="upload-icon" style="margin-bottom: 0.85rem;"><i data-lucide="upload-cloud" style="width: 44px; height: 44px; stroke-width: 1.6; color: var(--brand-primary);"></i></div>
+                                    <h3 style="font-size: 1.15rem; margin-bottom: 0.4rem; color: var(--text-primary);">拖曳 MP4 影片至此處</h3>
+                                    <p style="margin-bottom: 0.55rem; color: var(--text-muted); font-size: 0.88rem;">或點擊下方按鈕選取檔案</p>
+                                    <button id="btn-select-file" class="btn btn-secondary">選擇 MP4 檔案</button>
+                                    <input type="file" id="file-input" accept="video/mp4,audio/mp4" style="display: none;">
+                                    <p class="file-limits" style="margin-top: 0.75rem; font-size: 0.8rem; color: var(--text-muted);">
+                                        支援所有 MP4 檔案，導入視訊檔案無大小限制
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="card file-info-card" id="selected-file-info" style="display: none;">
+                                <h3 class="section-title" style="margin-bottom: 0.6rem;"><i data-lucide="file-check"></i> 已選擇的檔案</h3>
+                                <div class="file-details" style="display: flex; justify-content: space-between; align-items: center;">
+                                    <span class="file-name" id="selected-file-name" style="font-weight: 600; color: var(--text-primary);">檔案名稱.mp4</span>
+                                    <span class="file-size" id="selected-file-size" style="color: var(--text-muted); font-variant-numeric: tabular-nums;">0.00 MB</span>
+                                </div>
+                            </div>
+
+                            <div class="card extract-progress-card sub-panel-card" id="extract-progress-container" style="display: none; margin-bottom: 0;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 0.88rem;">
+                                    <span id="extract-progress-text">正在上傳並萃取音訊...</span>
+                                </div>
+                                <div class="progress-track" style="margin-top: 0.55rem;">
+                                    <div id="extract-progress-bar" class="progress-fill"></div>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+
+                <!-- MP4 Video Compression Section Wrapper -->
+                <div id="compress-video-section-container" style="display: none;">
+                    <div class="word2md-grid">
+                        <aside class="word2md-config card">
+                            <h2 class="section-title"><i data-lucide="film"></i> MP4 視訊壓縮設定</h2>
+
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label for="compress-mode">壓縮最佳化模式</label>
+                                <select id="compress-mode" class="form-control">
+                                    <option value="ai_optimal">最適合 AI 處理設定 (720p/480p 寬度，15-24fps 影格率)</option>
+                                    <option value="standard">標準平衡壓縮 (1080p，30fps，維持一般觀看畫質)</option>
+                                </select>
+                                <small style="color: var(--text-muted); font-size: 0.78rem;">
+                                    最適合 AI 處理設定：自動依據大小限制調降影格率 (15fps) 與解析度 (480p/720p)，確保極低容量下的辨識畫質。
+                                </small>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label>導出大小限制</label>
+                                <div class="alert-box-success">
+                                    <span style="display: inline-flex; align-items: center; gap: 0.35rem;"><i data-lucide="lock"></i> 強制限制 200MB 以內</span>
+                                    <span class="alert-badge-pill">安全上限: 190MB</span>
+                                </div>
+                                <small style="color: var(--text-muted); font-size: 0.78rem;">
+                                    視訊壓縮將保證導出檔案嚴格低於 200MB，對導入影片大小無限制。
+                                </small>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label>GPU 硬體加速狀態</label>
+                                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                    <span class="gpu-status-dot" id="gpu-status-dot-video"
+                                        style="width: 10px; height: 10px; border-radius: 50%; background-color: var(--text-muted); display: inline-block;"></span>
+                                    <span id="gpu-status-text-video" style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary);">偵測中...</span>
+                                </div>
+                            </div>
+
+                            <div class="form-actions" style="flex-direction: column;">
+                                <button id="btn-compress-start" class="btn btn-primary btn-block" disabled><i data-lucide="play"></i> 開始壓縮視訊</button>
+                            </div>
+                        </aside>
+
+                        <section class="word2md-monitor">
+                            <div class="card drag-drop-card" id="drop-zone-video">
+                                <div class="drag-drop-content">
+                                    <div class="upload-icon" style="margin-bottom: 0.85rem;"><i data-lucide="upload-cloud" style="width: 44px; height: 44px; stroke-width: 1.6; color: var(--brand-primary);"></i></div>
+                                    <h3 style="font-size: 1.15rem; margin-bottom: 0.4rem; color: var(--text-primary);">拖曳 MP4 / MKV / MOV 影片至此處</h3>
+                                    <p style="margin-bottom: 0.55rem; color: var(--text-muted); font-size: 0.88rem;">或點擊下方按鈕選取檔案</p>
+                                    <button id="btn-select-file-video" class="btn btn-secondary">選擇影片檔案</button>
+                                    <input type="file" id="file-input-video" accept="video/mp4,video/x-matroska,video/quicktime" style="display: none;">
+                                    <p class="file-limits" style="margin-top: 0.75rem; font-size: 0.8rem; color: var(--text-muted);">
+                                        支援所有的 MP4 / MKV / MOV 影片，導入視訊檔案無大小限制
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="card file-info-card" id="selected-file-info-video" style="display: none;">
+                                <h3 class="section-title" style="margin-bottom: 0.6rem;"><i data-lucide="file-check"></i> 已選擇的影片</h3>
+                                <div class="file-details" style="display: flex; justify-content: space-between; align-items: center;">
+                                    <span class="file-name" id="selected-file-name-video" style="font-weight: 600; color: var(--text-primary);">檔案名稱.mp4</span>
+                                    <span class="file-size" id="selected-file-size-video" style="color: var(--text-muted); font-variant-numeric: tabular-nums;">0.00 MB</span>
+                                </div>
+                            </div>
+
+                            <div class="card extract-progress-card sub-panel-card" id="compress-progress-container" style="display: none; margin-bottom: 0;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 0.88rem;">
+                                    <span id="compress-progress-text">正在上傳並壓縮影片...</span>
+                                </div>
+                                <div class="progress-track" style="margin-top: 0.55rem;">
+                                    <div id="compress-progress-bar" class="progress-fill"></div>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+
+                <!-- Image Compression Section Wrapper -->
+                <div id="compress-image-section-container" style="display: none;">
+                    <div class="word2md-grid">
+                        <aside class="word2md-config card">
+                            <h2 class="section-title"><i data-lucide="image"></i> 圖片批次壓縮設定</h2>
+
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label for="compress-image-folder-path">本機資料夾路徑</label>
+                                <input type="text" id="compress-image-folder-path" class="form-control" placeholder="例如: C:\Users\User\Pictures">
+                                <small style="color: var(--text-muted); font-size: 0.78rem;">
+                                    請輸入包含圖片檔案的本機資料夾絕對路徑，系統將會遞迴處理至最底層。
+                                </small>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label for="compress-image-max-edge">限制長邊最大像素 (長寬比不變)</label>
+                                <select id="compress-image-max-edge" class="form-control">
+                                    <option value="0" selected>不縮放（保留原始解析度｜單眼原檔歸檔推薦）</option>
+                                    <option value="4000">4000px（約 1200 萬畫素｜4K 螢幕／洗照片夠用、省 75–80%）</option>
+                                    <option value="1568">1568px（最適合 Claude / Gemini 視覺模型）</option>
+                                    <option value="1024">1024px（平衡效能與細節）</option>
+                                    <option value="768">768px（極限壓縮，適合一般 OCR）</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label for="compress-image-quality">壓縮品質 (Quality)</label>
+                                <select id="compress-image-quality" class="form-control">
+                                    <option value="88" selected>88（單眼歸檔推薦：肉眼幾乎無差別、省 50–65% 空間）</option>
+                                    <option value="90">90（極高品質：4:4:4 不降色度，適合精細修圖）</option>
+                                    <option value="85">85（標準推薦：兼顧清晰度與小體積）</option>
+                                    <option value="75">75（高壓縮比：適合大型圖檔）</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label>進階設定</label>
+                                <div class="checkbox-option" style="margin-bottom: 0.5rem;">
+                                    <input type="checkbox" id="compress-image-preserve-metadata" checked>
+                                    <label for="compress-image-preserve-metadata">保留完整 EXIF 與單眼 MakerNote（保留拍攝時間、焦段、快門與直幅方向）</label>
+                                </div>
+                                <div class="checkbox-option">
+                                    <input type="checkbox" id="compress-image-convert-png" checked>
+                                    <label for="compress-image-convert-png">強制將 PNG / BMP / TIFF 轉為 JPEG (大幅減小體積)</label>
+                                </div>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label style="display: inline-flex; align-items: center; gap: 0.35rem; color: var(--brand-danger);">
+                                    <i data-lucide="alert-triangle"></i> 安全警告
+                                </label>
+                                <div class="alert-box-danger">
+                                    此操作將<strong>直接取代 / 覆寫</strong>原檔案！建議在執行前先備份您的資料夾。
+                                </div>
+                            </div>
+
+                            <div class="form-actions" style="flex-direction: column;">
+                                <button id="btn-compress-image-start" class="btn btn-primary btn-block"><i data-lucide="play"></i> 開始圖片壓縮</button>
+                                <button id="btn-compress-image-stop" class="btn btn-danger btn-block" disabled><i data-lucide="square"></i> 停止壓縮</button>
+                            </div>
+                        </aside>
+
+                        <section class="word2md-monitor">
+                            <div class="results-header card">
+                                <div class="results-stat">
+                                    任務進度：<span id="compress-image-stat-progress">未開始</span>
+                                </div>
+                                <div style="width: 160px;">
+                                    <div id="compress-image-overall-progress" class="progress-track">
+                                        <div id="compress-image-overall-progress-bar" class="progress-fill"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="word2md-stats-row">
+                                <div class="card stat-card">
+                                    <div class="stat-label">偵測圖片數</div>
+                                    <div id="compress-image-stat-total" class="stat-value" style="color: var(--text-primary);">0</div>
+                                </div>
+                                <div class="card stat-card">
+                                    <div class="stat-label">成功壓縮數</div>
+                                    <div id="compress-image-stat-converted" class="stat-value" style="color: var(--status-success);">0</div>
+                                </div>
+                                <div class="card stat-card">
+                                    <div class="stat-label">已節省容量</div>
+                                    <div id="compress-image-stat-saved" class="stat-value" style="color: var(--status-info);">0.00 MB</div>
+                                </div>
+                                <div class="card stat-card">
+                                    <div class="stat-label">失敗數</div>
+                                    <div id="compress-image-stat-failed" class="stat-value" style="color: var(--brand-danger);">0</div>
+                                </div>
+                            </div>
+
+                            <div class="card batch-console">
+                                <h3 class="section-title" style="justify-content: space-between; margin-bottom: 0.75rem;">
+                                    <span style="display: flex; align-items: center; gap: 0.45rem;"><i data-lucide="terminal"></i> 執行日誌</span>
+                                    <button id="btn-compress-image-clear-console" class="btn btn-secondary btn-sm">清除日誌</button>
+                                </h3>
+                                <div class="console-output" id="compress-image-console-output">[系統] 等待任務啟動...</div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+
+                <!-- Unified Media, Subtitle & AI Transcript Downloader (YouTube / Bilibili) -->
+                <div id="yt-download-section-container" style="display: none;">
+                    <div class="word2md-grid">
+                        <aside class="word2md-config card">
+                            <h2 class="section-title"><i data-lucide="captions"></i> 影音與字幕下載 (YT / B站)</h2>
+
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label for="yt-dl-urls">步驟 1：貼上 YouTube / Bilibili 網址</label>
+                                <textarea id="yt-dl-urls" class="form-control" rows="4"
+                                    placeholder="支援單支或多支網址同時貼上（每行一個）：&#10;• YouTube 網址 / Shorts / 11碼 ID&#10;• Bilibili 網址 / b23.tv / BV號 (例如 BV1xx411c7mD)"></textarea>
+                                <button id="btn-yt-dl-parse" class="btn btn-secondary btn-block" style="margin-top: 0.55rem;">
+                                    <i data-lucide="search"></i> 解析影片、畫質與字幕 (支援批次)
+                                </button>
+                            </div>
+
+                            <div class="sub-panel-card">
+                                <div class="sub-panel-header">
+                                    <span style="display: inline-flex; align-items: center; gap: 0.4rem;"><i data-lucide="sparkles"></i> 步驟 2A：字幕與 AI 逐字稿</span>
+                                    <span id="yt-dl-ai-status-badge" class="ai-status-pill">偵測引擎中...</span>
+                                </div>
+
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.65rem;">
+                                    <div class="form-group">
+                                        <label for="yt-dl-sub-format">輸出格式</label>
+                                        <select id="yt-dl-sub-format" class="form-control">
+                                            <option value="srt" selected>SRT 字幕檔</option>
+                                            <option value="txt">TXT 純文字逐字稿</option>
+                                            <option value="md">MD 筆記 (含時間戳)</option>
+                                            <option value="vtt">VTT 網頁字幕</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="yt-dl-sub-lang">偏好語言</label>
+                                        <select id="yt-dl-sub-lang" class="form-control">
+                                            <option value="auto" selected>自動 (繁中→簡中→英)</option>
+                                            <option value="zh-Hant">繁體中文</option>
+                                            <option value="zh-Hans">簡體中文</option>
+                                            <option value="en">English</option>
+                                            <option value="ja">日本語</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="form-group" style="margin-bottom: 0.65rem;">
+                                    <label for="yt-dl-ai-engine">無字幕時的 AI 轉錄引擎</label>
+                                    <select id="yt-dl-ai-engine" class="form-control">
+                                        <option value="google_gemini" selected>Google Gemini API (預設)</option>
+                                        <option value="auto">自動選擇最佳引擎</option>
+                                        <option value="local_whisper">本機 Faster-Whisper (GPU/CPU 免費用)</option>
+                                        <option value="openrouter">OpenRouter (Gemini Flash 音訊分析)</option>
+                                        <option value="groq">Groq Whisper API</option>
+                                        <option value="openai">OpenAI Whisper API</option>
+                                    </select>
+                                </div>
+
+                                <div id="yt-dl-google-config-box" class="google-config-box">
+                                    <div class="form-group" style="margin-bottom: 0.5rem;">
+                                        <label for="yt-dl-gemini-model">Google Gemini 模型</label>
+                                        <select id="yt-dl-gemini-model" class="form-control">
+                                            <option value="gemini-3.8-flash" selected>gemini-3.8-flash (極速推薦 · $0.75/$3.75)</option>
+                                            <option value="gemini-3.5-transcribe">gemini-3.5-transcribe (專用高精準逐字稿 · $2.00/$12.00)</option>
+                                            <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (超省成本批量 · $0.50/$1.50)</option>
+                                            <option value="gemini-4-hydrogen">gemini-4-hydrogen (高智商校對 · $1.50/$7.50)</option>
+                                            <option value="gemini-4-neon">gemini-4-neon (旗艦級理解 · $3.00/$15.00)</option>
+                                            <option value="gemini-flash-latest">gemini-flash-latest (自動追蹤最新 Flash)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="yt-dl-google-api-key">Google API Key (自動寫入本機 .env)</label>
+                                        <div style="display: flex; gap: 0.35rem;">
+                                            <input type="password" id="yt-dl-google-api-key" class="form-control" placeholder="貼上 AIza... 金鑰 (若已設定可留空)">
+                                            <button type="button" id="btn-yt-dl-save-google-key" class="btn btn-secondary btn-sm">儲存 Key</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="checkbox-option">
+                                    <input type="checkbox" id="yt-dl-auto-ai" checked>
+                                    <label for="yt-dl-auto-ai">無字幕時自動下載 MP3 並由 AI 生成逐字稿</label>
+                                </div>
+                                <div class="checkbox-option" style="margin-bottom: 0.85rem;">
+                                    <input type="checkbox" id="yt-dl-force-ai">
+                                    <label for="yt-dl-force-ai">強制忽略原字幕，改用 MP3 + AI 重新轉錄</label>
+                                </div>
+
+                                <button id="btn-yt-dl-transcript" class="btn btn-accent btn-block">
+                                    <i data-lucide="sparkles"></i> 智慧取得字幕 / AI 逐字稿 (支援批次)
+                                </button>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label for="yt-dl-target-quality">步驟 2B：選擇影音下載畫質</label>
+                                <select id="yt-dl-target-quality" class="form-control">
+                                    <option value="best" selected>最佳畫質 (自動最高 + 音訊, MP4)</option>
+                                    <option value="2160">4K Ultra HD (2160p)</option>
+                                    <option value="1440">2K Quad HD (1440p)</option>
+                                    <option value="1080">1080p Full HD</option>
+                                    <option value="720">720p HD</option>
+                                    <option value="480">480p SD</option>
+                                    <option value="360">360p 流暢</option>
+                                    <option value="audio_mp3">純音訊 (MP3 192kbps)</option>
+                                    <option value="audio_m4a">純音訊 (M4A 原生格式)</option>
+                                </select>
+                                <small id="yt-dl-quality-hint" style="color: var(--text-muted); font-size: 0.78rem;">
+                                    貼上網址並點擊解析後，將自動更新為該影片實際支援的所有畫質與字幕軌道。
+                                </small>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label for="yt-dl-folder-path">下載儲存位置 (選填，自動記憶)</label>
+                                <input type="text" id="yt-dl-folder-path" class="form-control" placeholder="預設為本機「下載」(Downloads) 資料夾，例如: D:\Videos">
+                                <small style="color: var(--text-muted); font-size: 0.78rem;">
+                                    留空則自動儲存至本機的「下載」（<code>Downloads</code>）資料夾。
+                                </small>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label for="yt-dl-cookies-browser">Cookie 來源 (B站高畫質 / AI 字幕建議選用)</label>
+                                <select id="yt-dl-cookies-browser" class="form-control">
+                                    <option value="brave" selected>Brave (預設)</option>
+                                    <option value="none">不使用 Cookie</option>
+                                    <option value="cookies.txt">專案目錄下的 cookies.txt 檔案</option>
+                                    <option value="chrome">Chrome</option>
+                                    <option value="edge">Edge</option>
+                                    <option value="firefox">Firefox</option>
+                                    <option value="safari">Safari</option>
+                                    <option value="opera">Opera</option>
+                                </select>
+                            </div>
+
+                            <div class="form-actions" style="flex-direction: column;">
+                                <button id="btn-yt-dl-start" class="btn btn-primary btn-block">
+                                    <i data-lucide="download"></i> 開始下載影片 / MP3
+                                </button>
+                                <button id="btn-yt-dl-stop" class="btn btn-danger btn-block" disabled>
+                                    <i data-lucide="square"></i> 停止任務
+                                </button>
+                            </div>
+                        </aside>
+
+                        <section class="word2md-monitor">
+                            <div id="yt-dl-preview-card" class="card preview-hero-card" style="display: none;">
+                                <div style="display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap;">
+                                    <img id="yt-dl-preview-thumb" src="" alt="影片縮圖" style="width: 192px; height: 108px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border-color); flex-shrink: 0; background-color: var(--terminal-bg);">
+                                    <div style="flex: 1; min-width: 200px;">
+                                        <div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.45rem; flex-wrap: wrap;">
+                                            <span id="yt-dl-preview-platform" class="platform-badge platform-youtube">YouTube</span>
+                                            <span class="sub-track-tag">已解析影片資訊</span>
+                                        </div>
+                                        <h3 id="yt-dl-preview-title" style="font-size: 1.05rem; font-weight: 700; line-height: 1.4; margin-bottom: 0.4rem; color: var(--text-primary);">--</h3>
+                                        <div style="display: flex; gap: 1rem; font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 0.45rem; flex-wrap: wrap;">
+                                            <span><i data-lucide="user"></i> <span id="yt-dl-preview-uploader">--</span></span>
+                                            <span><i data-lucide="clock"></i> <span id="yt-dl-preview-duration" style="font-variant-numeric: tabular-nums;">--:--</span></span>
+                                        </div>
+                                        <div id="yt-dl-preview-status" style="font-size: 0.84rem; color: var(--status-success); font-weight: 600;">
+                                            已載入可用畫質與字幕軌道
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div id="yt-dl-sub-tracks-box" style="margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--border-color);">
+                                    <div style="font-size: 0.88rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.55rem; display: flex; align-items: center; justify-content: space-between;">
+                                        <span style="display: inline-flex; align-items: center; gap: 0.4rem;"><i data-lucide="subtitles"></i> 可用字幕軌道（極速直抓，一鍵下載 / 複製）</span>
+                                        <span id="yt-dl-sub-count-badge" style="font-size: 0.78rem; color: var(--text-muted);"></span>
+                                    </div>
+                                    <div id="yt-dl-sub-tracks-list"></div>
+                                </div>
+                            </div>
+
+                            <div id="yt-dl-batch-preview-box" class="card" style="display: none;">
+                                <div style="font-weight: 700; font-size: 0.95rem; margin-bottom: 0.65rem; display: flex; justify-content: space-between; align-items: center;">
+                                    <span style="display: inline-flex; align-items: center; gap: 0.4rem;"><i data-lucide="layers"></i> 批次並行解析結果</span>
+                                    <span id="yt-dl-batch-preview-summary" style="font-size: 0.8rem; color: var(--text-muted); font-variant-numeric: tabular-nums;"></span>
+                                </div>
+                                <div id="yt-dl-batch-preview-list" style="display: flex; flex-direction: column; gap: 0.45rem; max-height: 220px; overflow-y: auto;"></div>
+                            </div>
+
+                            <div id="yt-dl-transcript-card" class="card preview-hero-card" style="display: none;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.55rem; margin-bottom: 0.65rem;">
+                                    <div>
+                                        <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem;">
+                                            <i data-lucide="file-text" style="color: var(--brand-primary);"></i>
+                                            逐字稿 / 字幕預覽：<span id="yt-dl-transcript-title">--</span>
+                                        </div>
+                                        <div id="yt-dl-transcript-meta" style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.15rem;">--</div>
+                                    </div>
+                                    <div style="display: flex; gap: 0.45rem;">
+                                        <button id="btn-yt-dl-copy-transcript" class="btn btn-secondary btn-sm">
+                                            <i data-lucide="copy"></i> 複製全文
+                                        </button>
+                                        <a id="btn-yt-dl-download-transcript" class="btn btn-primary btn-sm" href="#" download="" style="display: none;">
+                                            <i data-lucide="download"></i> 下載檔案
+                                        </a>
+                                    </div>
+                                </div>
+                                <textarea id="yt-dl-transcript-preview" class="form-control transcript-preview-area" rows="9" readonly></textarea>
+                            </div>
+
+                            <div class="results-header card">
+                                <div class="results-stat">
+                                    任務進度：<span id="yt-dl-stat-progress">未開始</span>
+                                </div>
+                                <div style="width: 160px;">
+                                    <div id="yt-dl-overall-progress" class="progress-track">
+                                        <div id="yt-dl-overall-progress-bar" class="progress-fill"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="word2md-stats-row">
+                                <div class="card stat-card">
+                                    <div class="stat-label">總網址數</div>
+                                    <div id="yt-dl-stat-total" class="stat-value" style="color: var(--text-primary);">0</div>
+                                </div>
+                                <div class="card stat-card">
+                                    <div class="stat-label">成功完成數</div>
+                                    <div id="yt-dl-stat-success" class="stat-value" style="color: var(--status-success);">0</div>
+                                </div>
+                                <div class="card stat-card">
+                                    <div class="stat-label">失敗數</div>
+                                    <div id="yt-dl-stat-failed" class="stat-value" style="color: var(--brand-danger);">0</div>
+                                </div>
+                            </div>
+
+                            <div id="yt-dl-completed-card" class="card completed-file-card" style="display: none;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                                    <div>
+                                        <div style="font-weight: 700; color: var(--text-primary); font-size: 0.94rem; margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.35rem;">
+                                            <i data-lucide="check-circle" style="color: var(--status-success);"></i>
+                                            最新完成檔案：<span id="yt-dl-completed-name">--</span>
+                                        </div>
+                                        <div style="font-size: 0.8rem; color: var(--text-secondary); font-variant-numeric: tabular-nums;">
+                                            大小：<span id="yt-dl-completed-size">--</span> | 儲存路徑：<span id="yt-dl-completed-path">--</span>
+                                        </div>
+                                    </div>
+                                    <a id="btn-yt-dl-browser-download" class="btn btn-secondary btn-sm" href="#" download="">
+                                        <i data-lucide="download"></i> 儲存到瀏覽器
+                                    </a>
+                                </div>
+                            </div>
+
+                            <div class="card batch-console">
+                                <h3 class="section-title" style="justify-content: space-between; margin-bottom: 0.75rem;">
+                                    <span style="display: flex; align-items: center; gap: 0.45rem;"><i data-lucide="terminal"></i> 執行日誌</span>
+                                    <button id="btn-yt-dl-clear-console" class="btn btn-secondary btn-sm">清除日誌</button>
+                                </h3>
+                                <div class="console-output" id="yt-dl-console-output">[系統] 等待任務啟動...</div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+
+                <!-- Twitter/X Video Download Section Wrapper -->
+                <div id="twitter-section-container" style="display: none;">
+                    <div class="word2md-grid">
+                        <aside class="word2md-config card">
+                            <h2 class="section-title"><i data-lucide="twitter"></i> Twitter/X 影片下載設定</h2>
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label for="twitter-folder-path">儲存資料夾路徑 (選填，自動記憶)</label>
+                                <input type="text" id="twitter-folder-path" class="form-control" placeholder="預設為 downloads 資料夾，例如: D:\Videos\Twitter">
+                                <small style="color: var(--text-muted); font-size: 0.78rem;">
+                                    請輸入儲存影片的本機絕對路徑，留空則自動儲存至本工具的 <code>downloads</code> 資料夾。
+                                </small>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label for="twitter-urls">Twitter / X 影片網址 (支援單一或批次，每行一個)</label>
+                                <textarea id="twitter-urls" class="form-control" rows="8"
+                                    placeholder="請貼上 Twitter / X 推文網址，支援每行一個網址...&#10;例如：&#10;https://x.com/username/status/1234567890/video/1"></textarea>
+                            </div>
+
+                            <div class="form-actions" style="flex-direction: column;">
+                                <button id="btn-twitter-start" class="btn btn-primary btn-block"><i data-lucide="download"></i> 開始批次下載影片</button>
+                                <button id="btn-twitter-stop" class="btn btn-danger btn-block" disabled><i data-lucide="square"></i> 停止下載</button>
+                            </div>
+                        </aside>
+
+                        <section class="word2md-monitor">
+                            <div class="results-header card">
+                                <div class="results-stat">
+                                    任務進度：<span id="twitter-stat-progress">未開始</span>
+                                </div>
+                                <div style="width: 160px;">
+                                    <div id="twitter-overall-progress" class="progress-track">
+                                        <div id="twitter-overall-progress-bar" class="progress-fill"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="word2md-stats-row">
+                                <div class="card stat-card">
+                                    <div class="stat-label">總網址數</div>
+                                    <div id="twitter-stat-total" class="stat-value" style="color: var(--text-primary);">0</div>
+                                </div>
+                                <div class="card stat-card">
+                                    <div class="stat-label">成功下載數</div>
+                                    <div id="twitter-stat-success" class="stat-value" style="color: var(--status-success);">0</div>
+                                </div>
+                                <div class="card stat-card">
+                                    <div class="stat-label">失敗數</div>
+                                    <div id="twitter-stat-failed" class="stat-value" style="color: var(--brand-danger);">0</div>
+                                </div>
+                            </div>
+
+                            <div class="card batch-console">
+                                <h3 class="section-title" style="justify-content: space-between; margin-bottom: 0.75rem;">
+                                    <span style="display: flex; align-items: center; gap: 0.45rem;"><i data-lucide="terminal"></i> 執行日誌</span>
+                                    <button id="btn-twitter-clear-console" class="btn btn-secondary btn-sm">清除日誌</button>
+                                </h3>
+                                <div class="console-output" id="twitter-console-output">[系統] 等待任務啟動...</div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+
+                <!-- Batch Section Wrapper -->
+                <div id="batch-section-container" style="display: none;">
+                    <div class="batch-grid">
+                        <aside class="batch-config card">
+                            <h2 class="section-title"><i data-lucide="bot"></i> 批次與自動化設定</h2>
+                            <div class="form-group">
+                                <label for="batch-keywords">搜尋關鍵字 (每行一個)</label>
+                                <textarea id="batch-keywords" class="form-control" rows="8"
+                                    placeholder="請輸入搜尋關鍵字，以換行區隔...&#10;例如：&#10;Python 教學&#10;機器學習入門"></textarea>
+                            </div>
+
+                            <div class="filter-group" style="margin-top: 1rem;">
+                                <label>自動化執行項目</label>
+                                <div class="checkbox-option">
+                                    <input type="checkbox" id="batch-opt-save-urls" checked>
+                                    <label for="batch-opt-save-urls">儲存有字幕影片網址成 <code>yt-url.txt</code></label>
+                                </div>
+                                <div class="checkbox-option">
+                                    <input type="checkbox" id="batch-opt-download-mp3" checked>
+                                    <label for="batch-opt-download-mp3">自動下載無字幕影片音訊（原生格式，零轉檔）</label>
+                                </div>
+                                <div class="checkbox-option">
+                                    <input type="checkbox" id="batch-opt-download-pdf" checked>
+                                    <label for="batch-opt-download-pdf">自動搜尋並下載首本 <code>PDF</code> 書籍</label>
+                                </div>
+                            </div>
+
+                            <div class="form-group limit-group" style="margin-top: 0.85rem;">
+                                <label for="batch-results-limit">YouTube 搜尋影片數量限制</label>
+                                <input type="number" id="batch-results-limit" class="form-control" value="20" min="1" max="100" placeholder="例如: 20">
+                            </div>
+
+                            <div class="form-group limit-group" style="margin-top: 0.85rem;">
+                                <label for="batch-concurrency">並行關鍵字數（流量控制）</label>
+                                <input type="number" id="batch-concurrency" class="form-control" value="2" min="1" max="5" placeholder="建議 2–3，避免 YouTube 限流">
+                                <small style="color: var(--text-muted); font-size: 0.78rem;">同時處理多個關鍵字可加速，但過高可能觸發 YouTube 429 限流</small>
+                            </div>
+
+                            <div class="form-group cookies-group" style="margin-top: 0.85rem;">
+                                <label for="batch-cookies-browser">Cookie 來源瀏覽器</label>
+                                <select id="batch-cookies-browser" class="form-control">
+                                    <option value="brave" selected>Brave (預設)</option>
+                                    <option value="none">不使用 Cookie</option>
+                                    <option value="cookies.txt">專案目錄下的 cookies.txt 檔案</option>
+                                    <option value="chrome">Chrome</option>
+                                    <option value="safari">Safari</option>
+                                    <option value="firefox">Firefox</option>
+                                    <option value="edge">Edge</option>
+                                    <option value="opera">Opera</option>
+                                    <option value="vivaldi">Vivaldi</option>
+                                </select>
+                            </div>
+
+                            <div class="form-actions" style="margin-top: 1.25rem; flex-direction: column;">
+                                <button id="btn-batch-start" class="btn btn-primary btn-block"><i data-lucide="play"></i> 開始批次搜尋與自動化</button>
+                                <button id="btn-batch-stop" class="btn btn-danger btn-block" disabled><i data-lucide="square"></i> 停止執行</button>
+                            </div>
+                        </aside>
+
+                        <section class="batch-monitor">
+                            <div class="results-header card">
+                                <div class="results-stat">
+                                    任務進度：<span id="batch-stat-progress">未開始</span>
+                                </div>
+                                <div style="width: 160px;">
+                                    <div id="batch-overall-progress" class="progress-track">
+                                        <div id="batch-overall-progress-bar" class="progress-fill"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="batch-task-list" id="batch-task-list-container">
+                                <div class="no-results">
+                                    <p>請在左側輸入關鍵字與設定，然後點選「開始批次搜尋與自動化」</p>
+                                </div>
+                            </div>
+
+                            <div class="card batch-console">
+                                <h3 class="section-title" style="justify-content: space-between; margin-bottom: 0.75rem;">
+                                    <span style="display: flex; align-items: center; gap: 0.45rem;"><i data-lucide="terminal"></i> 執行日誌</span>
+                                    <button id="btn-clear-console" class="btn btn-secondary btn-sm">清除日誌</button>
+                                </h3>
+                                <div class="console-output" id="batch-console-output">[系統] 等待任務啟動...</div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+            </main>
+
+            <footer class="app-footer">
+                <p>© 2026 Boya 的工具箱 · Media, Subtitle &amp; AI Workbench</p>
+            </footer>
         </div>
-    </main>
+    </div>
 
-    <footer class="app-footer">
-        <p>© 2026 Boya 的工具箱. All rights reserved.</p>
-    </footer>
-
-    <!-- Toast Notification -->
     <div id="toast" class="toast">複製成功！</div>
 
-    <script src="app.js"></script>
+    <script src="app.js?v=20261210b"></script>
+    <script src="yt_downloader.js?v=20261210b"></script>
+    <script src="ui_shell.js?v=20261210b"></script>
 </body>
 
 </html>
