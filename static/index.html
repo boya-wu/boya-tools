@@ -1055,6 +1055,21 @@
                                     placeholder="請貼上 Twitter / X 推文網址，支援每行一個網址...&#10;例如：&#10;https://x.com/username/status/1234567890/video/1"></textarea>
                             </div>
 
+                            <div class="form-group" style="margin-bottom: 1.15rem;">
+                                <label for="twitter-cookies-browser">Cookie 來源 (年齡限制推文需要)</label>
+                                <select id="twitter-cookies-browser" class="form-control">
+                                    <option value="none">不使用 Cookie (預設)</option>
+                                    <option value="brave">Brave</option>
+                                    <option value="cookies.txt">專案目錄下的 cookies.txt 檔案</option>
+                                    <option value="chrome">Chrome</option>
+                                    <option value="edge">Edge</option>
+                                    <option value="firefox">Firefox</option>
+                                </select>
+                                <small style="color: var(--text-muted); font-size: 0.78rem;">
+                                    只有免登入抓不到時才會使用，請選擇已登入 X 的瀏覽器。
+                                </small>
+                            </div>
+
                             <div class="form-actions" style="flex-direction: column;">
                                 <button id="btn-twitter-start" class="btn btn-primary btn-block"><i data-lucide="download"></i> 開始批次下載影片</button>
                                 <button id="btn-twitter-stop" class="btn btn-danger btn-block" disabled><i data-lucide="square"></i> 停止下載</button>
@@ -1196,7 +1211,7 @@
 
     <div id="toast" class="toast">複製成功！</div>
 
-    <script src="app.js?v=20261210b"></script>
+    <script src="app.js?v=20261217a"></script>
     <script src="yt_downloader.js?v=20261210b"></script>
     <script src="ui_shell.js?v=20261210b"></script>
 </body>

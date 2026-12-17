@@ -2243,65 +2243,58 @@ def api_transcode_audio_ai_stream():
     return Response(stream_with_context(generate()), mimetype='text/event-stream')
 
 
-def download_twitter_video(url, output_dir=None):
+def fetch_fxtwitter_status(screen_name, status_id, progress_queue, attempts=4):
+    """
+    向 fxtwitter 取得推文資料；查無推文 (404) 時回傳 None，其餘錯誤照常拋出。
+    年齡限制推文在 fxtwitter 會時好時壞地回 404，因此 404 需重試才能當真。
+    """
     import urllib.request
-    import json
-    import re
-    
-    if not output_dir:
-        output_dir = DOWNLOADS_DIR
-    else:
-        os.makedirs(output_dir, exist_ok=True)
-    
-    clean_url = url.split('/video/')[0].split('?')[0]
-    match = re.search(r'/status/(\d+)', clean_url)
-    if not match:
-        raise ValueError(f'無效的 Twitter / X 網址: {url}')
-        
-    status_id = match.group(1)
-    parts = clean_url.split('/status/')[0].split('/')
-    screen_name = parts[-1] if parts else 'twitter'
-    
+    import urllib.error
+
     api_url = f"https://api.fxtwitter.com/{screen_name}/status/{status_id}"
-    req = urllib.request.Request(api_url, headers={'User-Agent': 'Mozilla/5.0'})
-    res = json.loads(urllib.request.urlopen(req).read())
-    
-    tweet_data = res.get('tweet', {})
-    text = tweet_data.get('text', '').strip()
-    
-    # 提取推文文字作為標題（取第一行或前 50 個字，清理不合法檔名字元）
-    if text:
-        first_line = text.split('\n')[0].strip()
-        short_title = sanitize_name(first_line)[:50].strip()
-    else:
-        short_title = ""
-        
-    if short_title:
-        out_filename = f"{short_title}_{status_id}.mp4"
-    else:
-        out_filename = f"twitter_{status_id}.mp4"
-        
-    videos = tweet_data.get('media', {}).get('videos', [])
-    if not videos:
-        raise ValueError(f'該推文 ({status_id}) 中未找到可下載的影片')
-        
-    variants = [v for v in videos[0].get('variants', []) if v.get('content_type') == 'video/mp4']
-    if not variants:
-        variants = videos[0].get('variants', [])
-        
-    highest_video = max(variants, key=lambda x: x.get('bitrate', 0))
-    video_url = highest_video['url']
-    
-    out_path = os.path.join(output_dir, out_filename)
-    
-    urllib.request.urlretrieve(video_url, out_path)
-    return out_path, out_filename, os.path.getsize(out_path)
+    for attempt in range(1, attempts + 1):
+        req = urllib.request.Request(api_url, headers={'User-Agent': 'Mozilla/5.0'})
+        try:
+            with urllib.request.urlopen(req, timeout=20) as response:
+                return json.loads(response.read()).get('tweet') or {}
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+            logger.warning(f"fxtwitter 回傳 404 ({status_id})，第 {attempt}/{attempts} 次")
+        if attempt < attempts:
+            progress_queue.put({'status': 'processing', 'percent': 5, 'message': f'解析服務回傳 404，重試中 ({attempt}/{attempts - 1})...'})
+            time.sleep(1.5)
+    return None
 
 
-def download_twitter_video_stream_helper(url, output_dir, progress_queue):
+def download_twitter_via_ytdlp(screen_name, status_id, output_dir, cookies_browser, progress_queue):
+    """fxtwitter 查無推文時的備援：由 yt-dlp 直接向 X 取得影片，可帶登入 Cookie。"""
+    progress_queue.put({'status': 'processing', 'percent': 8, 'message': f'改用 yt-dlp 直接向 X 取得影片 (Cookie 來源: {cookies_browser})...'})
+    try:
+        return download_media(
+            f"https://x.com/{screen_name}/status/{status_id}",
+            quality='best',
+            output_dir=output_dir,
+            cookies_browser=cookies_browser,
+            progress_queue=progress_queue,
+            get_ydl_opts_func=get_ydl_opts,
+            filename_override=f"{screen_name}_{status_id}",
+        )
+    except Exception as e:
+        detail = re.sub(r'\x1b\[[0-9;]*m', '', str(e)).strip()
+        if cookies_browser == 'none':
+            hint = '推文可能有年齡限制或已刪除。若瀏覽器登入後看得到，請在「Cookie 來源」選擇已登入 X 的瀏覽器再試'
+        else:
+            hint = f'已嘗試 Cookie 來源 {cookies_browser} 仍失敗。請確認該來源已登入 X，且登入後看得到這則推文；若瀏覽器 Cookie 讀不到，可改匯出 cookies.txt'
+        raise RuntimeError(f'{hint}（原始錯誤: {detail}）') from e
+
+
+def download_twitter_video(url, output_dir=None, cookies_browser='none'):
+    return download_twitter_video_stream_helper(url, output_dir, queue.Queue(), cookies_browser)
+
+
+def download_twitter_video_stream_helper(url, output_dir, progress_queue, cookies_browser='none'):
     import urllib.request
-    import json
-    import re
 
     if not output_dir:
         output_dir = DOWNLOADS_DIR
@@ -2319,11 +2312,10 @@ def download_twitter_video_stream_helper(url, output_dir, progress_queue):
     parts = clean_url.split('/status/')[0].split('/')
     screen_name = parts[-1] if parts else 'twitter'
 
-    api_url = f"https://api.fxtwitter.com/{screen_name}/status/{status_id}"
-    req = urllib.request.Request(api_url, headers={'User-Agent': 'Mozilla/5.0'})
-    res = json.loads(urllib.request.urlopen(req).read())
+    tweet_data = fetch_fxtwitter_status(screen_name, status_id, progress_queue)
+    if tweet_data is None:
+        return download_twitter_via_ytdlp(screen_name, status_id, output_dir, cookies_browser, progress_queue)
 
-    tweet_data = res.get('tweet', {})
     text = tweet_data.get('text', '').strip()
 
     if text:
@@ -2381,6 +2373,7 @@ def download_twitter_video_stream_helper(url, output_dir, progress_queue):
 def api_download_twitter_stream():
     url = request.args.get('url', '').strip()
     output_dir = request.args.get('output_dir', '').strip()
+    cookies_browser = request.args.get('cookies_browser', 'none').strip() or 'none'
 
     if not url:
         return Response("data: " + json.dumps({'status': 'error', 'message': '請提供 Twitter / X 影片網址'}, ensure_ascii=False) + "\n\n", mimetype='text/event-stream')
@@ -2392,7 +2385,7 @@ def api_download_twitter_stream():
 
         def worker():
             try:
-                out_path, out_filename, file_size = download_twitter_video_stream_helper(url, target_dir, progress_queue)
+                out_path, out_filename, file_size = download_twitter_video_stream_helper(url, target_dir, progress_queue, cookies_browser)
                 progress_queue.put({
                     'status': 'finished',
                     'percent': 100,
@@ -2425,16 +2418,18 @@ def api_download_twitter_video():
         data = request.get_json() or {}
         url = data.get('url', '').strip()
         custom_dir = data.get('output_dir', '').strip()
+        cookies_browser = data.get('cookies_browser', 'none').strip() or 'none'
     else:
         url = request.args.get('url', '').strip()
         custom_dir = request.args.get('output_dir', '').strip()
+        cookies_browser = request.args.get('cookies_browser', 'none').strip() or 'none'
         
     if not url:
         return jsonify({'error': '請提供 Twitter / X 影片網址'}), 400
         
     try:
         target_dir = custom_dir if custom_dir else DOWNLOADS_DIR
-        out_path, out_filename, file_size = download_twitter_video(url, target_dir)
+        out_path, out_filename, file_size = download_twitter_video(url, target_dir, cookies_browser)
         return jsonify({
             'success': True,
             'filename': out_filename,

@@ -1231,6 +1231,7 @@ const tabTwitter = document.getElementById('tab-twitter');
 const twitterSectionContainer = document.getElementById('twitter-section-container');
 const twitterFolderPathInput = document.getElementById('twitter-folder-path');
 const twitterUrlsInput = document.getElementById('twitter-urls');
+const twitterCookiesBrowserSelect = document.getElementById('twitter-cookies-browser');
 const btnTwitterStart = document.getElementById('btn-twitter-start');
 const btnTwitterStop = document.getElementById('btn-twitter-stop');
 const twitterStatProgress = document.getElementById('twitter-stat-progress');
@@ -3103,6 +3104,14 @@ if (twitterFolderPathInput) {
         localStorage.setItem('twitter-folder-path', twitterFolderPathInput.value);
     });
 }
+if (twitterCookiesBrowserSelect) {
+    if (localStorage.getItem('twitter-cookies-browser')) {
+        twitterCookiesBrowserSelect.value = localStorage.getItem('twitter-cookies-browser');
+    }
+    twitterCookiesBrowserSelect.addEventListener('change', () => {
+        localStorage.setItem('twitter-cookies-browser', twitterCookiesBrowserSelect.value);
+    });
+}
 if (twitterUrlsInput) {
     if (localStorage.getItem('twitter-urls')) {
         twitterUrlsInput.value = localStorage.getItem('twitter-urls');
@@ -3132,7 +3141,8 @@ function downloadTwitterStreamHelper(url, outputDir, onProgress) {
     return new Promise((resolve) => {
         const queryParams = new URLSearchParams({
             url: url,
-            output_dir: outputDir || ''
+            output_dir: outputDir || '',
+            cookies_browser: twitterCookiesBrowserSelect.value
         }).toString();
 
         const eventSource = new EventSource(`/api/download-twitter-stream?${queryParams}`);
@@ -3140,7 +3150,7 @@ function downloadTwitterStreamHelper(url, outputDir, onProgress) {
         eventSource.onmessage = (event) => {
             try {
                 const data = JSON.parse(event.data);
-                if (data.status === 'processing') {
+                if (data.status === 'processing' || data.status === 'downloading') {
                     if (onProgress) onProgress(data.percent || 0, data.message || '');
                 } else if (data.status === 'finished') {
                     eventSource.close();
