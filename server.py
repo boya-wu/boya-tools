@@ -11,7 +11,13 @@ from flask import Flask, request, jsonify, send_file, send_from_directory, Respo
 from flask_cors import CORS
 import yt_dlp
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from media_downloader import download_media, sse_stream_response, register_media_routes
+from media_downloader import (
+    download_media,
+    sse_stream_response,
+    register_media_routes,
+    _clean_error_message,
+    _run_with_cookie_fallback,
+)
 
 # Set up logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -153,24 +159,28 @@ def _apply_cookie_opts(opts, cookies_browser):
 
 def enrich_upload_date(video_id, cookies_browser):
     url = f"https://www.youtube.com/watch?v={video_id}"
-    # Avoid forcing web_embedded/n-challenge and ignore format errors when only upload_date is needed
-    opts = {
-        'quiet': True,
-        'no_warnings': True,
-        'logger': logger,
-        'skip_download': True,
-        'ignore_no_formats_error': True,
-        'noplaylist': True,
-    }
-    _apply_cookie_opts(opts, cookies_browser)
-    try:
+
+    def _run(effective_cookie):
+        # Avoid forcing web_embedded/n-challenge and ignore format errors when only upload_date is needed
+        opts = {
+            'quiet': True,
+            'no_warnings': True,
+            'logger': logger,
+            'skip_download': True,
+            'ignore_no_formats_error': True,
+            'noplaylist': True,
+        }
+        _apply_cookie_opts(opts, effective_cookie)
         with yt_dlp.YoutubeDL(opts) as ydl:
-            info = extract_info_rate_limited(ydl, url)
-            upload_date = info.get('upload_date')
-            timestamp = info.get('timestamp') or info.get('release_timestamp')
-            if not upload_date and timestamp:
-                upload_date = time.strftime('%Y%m%d', time.localtime(timestamp))
-            return upload_date, timestamp
+            return extract_info_rate_limited(ydl, url)
+
+    try:
+        info = _run_with_cookie_fallback(cookies_browser or 'none', _run)
+        upload_date = info.get('upload_date')
+        timestamp = info.get('timestamp') or info.get('release_timestamp')
+        if not upload_date and timestamp:
+            upload_date = time.strftime('%Y%m%d', time.localtime(timestamp))
+        return upload_date, timestamp
     except Exception as e:
         logger.warning(f"Failed to enrich upload_date for {video_id}: {e}")
         return None, None
@@ -187,6 +197,14 @@ def get_ydl_opts(cookies_browser=None, extra_opts=None):
     if extra_opts:
         opts.update(extra_opts)
     return opts
+
+def extract_flat_info(url_or_query, cookies_browser):
+    """只取清單資料；瀏覽器鎖住 Cookie 資料庫時，自動改用 cookies.txt 或免 Cookie 重試。"""
+    def _run(effective_cookie):
+        opts = get_ydl_opts(effective_cookie, {'extract_flat': True})
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            return extract_info_rate_limited(ydl, url_or_query)
+    return _run_with_cookie_fallback(cookies_browser or 'none', _run)
 
 _ydl_local = threading.local()
 
@@ -230,15 +248,12 @@ def api_search():
                 return jsonify({'error': 'Search query is required for global search'}), 400
             
             # Global YouTube search
-            opts = get_ydl_opts(cookies_browser, {'extract_flat': True})
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                # Use ytsearchN:query pattern
-                search_query = f"ytsearch{limit}:{query}"
-                info = extract_info_rate_limited(ydl, search_query)
-                if 'entries' in info:
-                    for entry in info['entries']:
-                        if entry:
-                            results.append(format_video_entry(entry))
+            # Use ytsearchN:query pattern
+            info = extract_flat_info(f"ytsearch{limit}:{query}", cookies_browser)
+            if 'entries' in info:
+                for entry in info['entries']:
+                    if entry:
+                        results.append(format_video_entry(entry))
 
         elif search_type == 'channel' or search_type == 'playlist':
             if not target_url:
@@ -247,37 +262,35 @@ def api_search():
             resolved_target_url = normalize_youtube_target_url(target_url, search_type)
 
             # yt-dlp can resolve channel handle or name. Let's do flat extraction
-            opts = get_ydl_opts(cookies_browser, {'extract_flat': True})
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                info = extract_info_rate_limited(ydl, resolved_target_url)
+            info = extract_flat_info(resolved_target_url, cookies_browser)
 
-                # If we got a list/playlist back
-                if 'entries' in info:
-                    entries = flatten_video_entries(info['entries'])
-                else:
-                    # Single video maybe?
-                    entries = [info]
+            # If we got a list/playlist back
+            if 'entries' in info:
+                entries = flatten_video_entries(info['entries'])
+            else:
+                # Single video maybe?
+                entries = [info]
+            
+            # Filter by keyword if query is provided
+            filtered_entries = []
+            for entry in entries:
+                if not entry:
+                    continue
                 
-                # Filter by keyword if query is provided
-                filtered_entries = []
-                for entry in entries:
-                    if not entry:
+                title = entry.get('title', '')
+                description = entry.get('description', '')
+                
+                # If querying within channel/playlist
+                if query:
+                    q = query.lower()
+                    if q not in title.lower() and q not in description.lower():
                         continue
-                    
-                    title = entry.get('title', '')
-                    description = entry.get('description', '')
-                    
-                    # If querying within channel/playlist
-                    if query:
-                        q = query.lower()
-                        if q not in title.lower() and q not in description.lower():
-                            continue
-                            
-                    filtered_entries.append(entry)
-                
-                # Limit the results
-                for entry in filtered_entries[:limit]:
-                    results.append(format_video_entry(entry, info.get('title')))
+                        
+                filtered_entries.append(entry)
+            
+            # Limit the results
+            for entry in filtered_entries[:limit]:
+                results.append(format_video_entry(entry, info.get('title')))
 
         enrich_dates = request.args.get('enrich_dates', 'false').lower() == 'true'
         if enrich_dates and results:
@@ -302,8 +315,9 @@ def api_search():
         })
 
     except Exception as e:
-        logger.error(f"Search failed: {str(e)}")
-        return jsonify({'error': str(e)}), 500
+        err_msg = _clean_error_message(e)
+        logger.error(f"Search failed: {err_msg}")
+        return jsonify({'error': err_msg}), 500
 
 @app.route('/api/enrich-dates', methods=['POST'])
 def api_enrich_dates():
@@ -350,8 +364,6 @@ def api_playlists():
         # We append /playlists to the channel URL to specifically target playlists tab if possible,
         # or let yt-dlp handle it.
         # Let's extract the playlists tab. We extract flat and filter for playlists.
-        opts = get_ydl_opts(cookies_browser, {'extract_flat': True})
-        
         # If the URL doesn't contain "/playlists", we can try to construct it or let user provide it.
         # But yt-dlp usually extracts tabs automatically. Let's query the channel URL directly first.
         target = channel_url
@@ -362,24 +374,24 @@ def api_playlists():
             else:
                 target = channel_url + '/playlists'
                 
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            info = extract_info_rate_limited(ydl, target)
-            playlists = extract_playlist_items(info)
+        info = extract_flat_info(target, cookies_browser)
+        playlists = extract_playlist_items(info)
 
-            # If no playlists found directly via /playlists, try original URL
-            if not playlists and target != channel_url:
-                info_orig = extract_info_rate_limited(ydl, channel_url)
-                playlists = extract_playlist_items(info_orig)
-            
-            return jsonify({
-                'success': True,
-                'count': len(playlists),
-                'playlists': playlists
-            })
+        # If no playlists found directly via /playlists, try original URL
+        if not playlists and target != channel_url:
+            info_orig = extract_flat_info(channel_url, cookies_browser)
+            playlists = extract_playlist_items(info_orig)
+
+        return jsonify({
+            'success': True,
+            'count': len(playlists),
+            'playlists': playlists
+        })
             
     except Exception as e:
-        logger.error(f"Failed to fetch playlists: {str(e)}")
-        return jsonify({'error': str(e)}), 500
+        err_msg = _clean_error_message(e)
+        logger.error(f"Failed to fetch playlists: {err_msg}")
+        return jsonify({'error': err_msg}), 500
 
 def check_subtitle_single(video_id, cookies_browser=None):
     """
@@ -387,8 +399,10 @@ def check_subtitle_single(video_id, cookies_browser=None):
     """
     url = f"https://www.youtube.com/watch?v={video_id}"
     try:
-        ydl = get_thread_ydl(cookies_browser or 'none')
-        info = extract_info_rate_limited(ydl, url)
+        info = _run_with_cookie_fallback(
+            cookies_browser or 'none',
+            lambda effective_cookie: extract_info_rate_limited(get_thread_ydl(effective_cookie), url),
+        )
         subtitles = info.get('subtitles', {}) or {}
         auto_subs = info.get('automatic_captions', {}) or {}
         

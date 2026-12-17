@@ -121,7 +121,9 @@ async function fetchPlaylists() {
         const res = await fetch(`/api/playlists?url=${encodeURIComponent(channelUrl)}&cookies_browser=${cookiesBrowser}`);
         const data = await res.json();
         
-        if (data.success && data.playlists.length > 0) {
+        if (!data.success) {
+            alert(`獲取播放清單失敗：${data.error || '未知錯誤'}`);
+        } else if (data.playlists.length > 0) {
             playlistsContainer.style.display = 'block';
             data.playlists.forEach(pl => {
                 const li = document.createElement('li');
