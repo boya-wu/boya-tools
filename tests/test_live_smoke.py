@@ -3,7 +3,7 @@ r"""
 真實外部平台整合冒煙測試 (Live Smoke Tests)
 
 專門抓真實外部地雷：YouTube 字幕抓取、Bilibili CDN 403/567、
-Brave Cookie 鎖定自動降級、Google Gemini API 實機連通性。
+Google Gemini API 實機連通性。
 
 執行方式：
     $env:RUN_LIVE_SMOKE="1"; .\venv\Scripts\python.exe -m unittest tests/test_live_smoke.py -v
@@ -25,7 +25,7 @@ class TestLivePlatformSmoke(unittest.TestCase):
 
     def test_youtube_inspect_and_subtitle_download_via_api(self):
         url = 'https://www.youtube.com/watch?v=jNQXAC9IVRw'
-        r_info = self.client.post('/api/media/inspect', json={'url': url, 'cookies_browser': 'brave'})
+        r_info = self.client.post('/api/media/inspect', json={'url': url})
         self.assertEqual(r_info.status_code, 200, msg=r_info.get_data(as_text=True))
         info = r_info.get_json()['info']
         self.assertEqual(info['platform'], 'youtube')
@@ -49,14 +49,13 @@ class TestLivePlatformSmoke(unittest.TestCase):
             self.assertIn('-->', sub_data['content'])
             self.assertTrue(os.path.exists(sub_data['path']))
 
-    def test_bilibili_download_mp3_with_brave_default_via_api(self):
+    def test_bilibili_download_mp3_via_api(self):
         url = 'https://www.bilibili.com/video/BV1dK446TESE/'
         with tempfile.TemporaryDirectory() as tmpdir:
             r_dl = self.client.post('/api/media/download', json={
                 'url': url,
                 'quality': 'audio_mp3',
                 'output_dir': tmpdir,
-                'cookies_browser': 'brave',
             })
             self.assertEqual(r_dl.status_code, 200, msg=r_dl.get_data(as_text=True))
             dl_data = r_dl.get_json()

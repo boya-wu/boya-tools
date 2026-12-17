@@ -122,20 +122,6 @@
                                 <input type="number" id="results-limit" class="form-control" value="100" min="1" max="1000" placeholder="例如: 100">
                             </div>
 
-                            <div class="form-group cookies-group">
-                                <label for="cookies-browser">Cookie 來源瀏覽器</label>
-                                <select id="cookies-browser" class="form-control">
-                                    <option value="brave" selected>Brave (預設)</option>
-                                    <option value="none">不使用 Cookie</option>
-                                    <option value="cookies.txt">專案目錄下的 cookies.txt 檔案</option>
-                                    <option value="chrome">Chrome</option>
-                                    <option value="safari">Safari</option>
-                                    <option value="firefox">Firefox</option>
-                                    <option value="edge">Edge</option>
-                                    <option value="opera">Opera</option>
-                                    <option value="vivaldi">Vivaldi</option>
-                                </select>
-                            </div>
 
                             <div class="form-actions">
                                 <button id="btn-search" class="btn btn-primary"><i data-lucide="search"></i> 開始搜尋</button>
@@ -900,19 +886,9 @@
                                 </small>
                             </div>
 
-                            <div class="form-group" style="margin-bottom: 1.15rem;">
-                                <label for="yt-dl-cookies-browser">Cookie 來源 (B站高畫質 / AI 字幕建議選用)</label>
-                                <select id="yt-dl-cookies-browser" class="form-control">
-                                    <option value="brave" selected>Brave (預設)</option>
-                                    <option value="none">不使用 Cookie</option>
-                                    <option value="cookies.txt">專案目錄下的 cookies.txt 檔案</option>
-                                    <option value="chrome">Chrome</option>
-                                    <option value="edge">Edge</option>
-                                    <option value="firefox">Firefox</option>
-                                    <option value="safari">Safari</option>
-                                    <option value="opera">Opera</option>
-                                </select>
-                            </div>
+                            <small style="display: block; margin-bottom: 1.15rem; color: var(--text-muted); font-size: 0.78rem;">
+                                登入內容（B站高畫質／AI 字幕、會員影片）使用專案根目錄的 <code>cookies.txt</code>。
+                            </small>
 
                             <div class="form-actions" style="flex-direction: column;">
                                 <button id="btn-yt-dl-start" class="btn btn-primary btn-block">
@@ -1055,20 +1031,9 @@
                                     placeholder="請貼上 Twitter / X 推文網址，支援每行一個網址...&#10;例如：&#10;https://x.com/username/status/1234567890/video/1"></textarea>
                             </div>
 
-                            <div class="form-group" style="margin-bottom: 1.15rem;">
-                                <label for="twitter-cookies-browser">Cookie 來源 (年齡限制推文需要)</label>
-                                <select id="twitter-cookies-browser" class="form-control">
-                                    <option value="none">不使用 Cookie (預設)</option>
-                                    <option value="brave">Brave</option>
-                                    <option value="cookies.txt">專案目錄下的 cookies.txt 檔案</option>
-                                    <option value="chrome">Chrome</option>
-                                    <option value="edge">Edge</option>
-                                    <option value="firefox">Firefox</option>
-                                </select>
-                                <small style="color: var(--text-muted); font-size: 0.78rem;">
-                                    只有免登入抓不到時才會使用，請選擇已登入 X 的瀏覽器。
-                                </small>
-                            </div>
+                            <small style="display: block; margin-bottom: 1.15rem; color: var(--text-muted); font-size: 0.78rem;">
+                                免登入抓不到時（例如年齡限制推文），會使用專案根目錄的 <code>cookies.txt</code>。
+                            </small>
 
                             <div class="form-actions" style="flex-direction: column;">
                                 <button id="btn-twitter-start" class="btn btn-primary btn-block"><i data-lucide="download"></i> 開始批次下載影片</button>
@@ -1152,20 +1117,6 @@
                                 <small style="color: var(--text-muted); font-size: 0.78rem;">同時處理多個關鍵字可加速，但過高可能觸發 YouTube 429 限流</small>
                             </div>
 
-                            <div class="form-group cookies-group" style="margin-top: 0.85rem;">
-                                <label for="batch-cookies-browser">Cookie 來源瀏覽器</label>
-                                <select id="batch-cookies-browser" class="form-control">
-                                    <option value="brave" selected>Brave (預設)</option>
-                                    <option value="none">不使用 Cookie</option>
-                                    <option value="cookies.txt">專案目錄下的 cookies.txt 檔案</option>
-                                    <option value="chrome">Chrome</option>
-                                    <option value="safari">Safari</option>
-                                    <option value="firefox">Firefox</option>
-                                    <option value="edge">Edge</option>
-                                    <option value="opera">Opera</option>
-                                    <option value="vivaldi">Vivaldi</option>
-                                </select>
-                            </div>
 
                             <div class="form-actions" style="margin-top: 1.25rem; flex-direction: column;">
                                 <button id="btn-batch-start" class="btn btn-primary btn-block"><i data-lucide="play"></i> 開始批次搜尋與自動化</button>
@@ -1211,8 +1162,8 @@
 
     <div id="toast" class="toast">複製成功！</div>
 
-    <script src="app.js?v=20261217b"></script>
-    <script src="yt_downloader.js?v=20261217"></script>
+    <script src="app.js?v=20261217c"></script>
+    <script src="yt_downloader.js?v=20261217b"></script>
     <script src="ui_shell.js?v=20261210b"></script>
 </body>
 

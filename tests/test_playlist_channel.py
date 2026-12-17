@@ -145,7 +145,7 @@ class PlaylistAndChannelTests(unittest.TestCase):
     @patch('server.yt_dlp.YoutubeDL')
     def test_enrich_upload_date_ignores_format_errors(self, mock_ydl_cls, mock_extract):
         mock_extract.return_value = {'upload_date': '20261201', 'timestamp': 1796083200}
-        upload_date, ts = server.enrich_upload_date('vid123', 'none')
+        upload_date, ts = server.enrich_upload_date('vid123')
         self.assertEqual(upload_date, '20261201')
         self.assertEqual(ts, 1796083200)
         ydl_opts = mock_ydl_cls.call_args[0][0]
@@ -155,10 +155,10 @@ class PlaylistAndChannelTests(unittest.TestCase):
 
     @patch('server.enrich_upload_date')
     def test_api_enrich_dates_endpoint(self, mock_enrich):
-        mock_enrich.side_effect = lambda vid, cb: ('20261201', 1796083200) if vid == 'v1' else (None, None)
+        mock_enrich.side_effect = lambda vid: ('20261201', 1796083200) if vid == 'v1' else (None, None)
         resp = self.client.post(
             '/api/enrich-dates',
-            json={'video_ids': ['v1', 'v2'], 'cookies_browser': 'none'},
+            json={'video_ids': ['v1', 'v2']},
         )
         self.assertEqual(resp.status_code, 200)
         data = resp.get_json()
@@ -166,7 +166,7 @@ class PlaylistAndChannelTests(unittest.TestCase):
         self.assertEqual(data['dates'], {'v1': {'upload_date': '20261201', 'timestamp': 1796083200}})
 
     def test_get_ydl_opts_does_not_force_web_embedded_client(self):
-        opts = server.get_ydl_opts('none')
+        opts = server.get_ydl_opts()
         self.assertNotIn('extractor_args', opts)
 
     @patch('yt_downloader.yt_dlp.YoutubeDL')
@@ -179,7 +179,7 @@ class PlaylistAndChannelTests(unittest.TestCase):
             'duration': 65,
             'formats': [{'height': 1080, 'vcodec': 'avc1', 'ext': 'mp4', 'fps': 30}],
         }
-        info = yt_downloader.extract_youtube_video_info('1Ynm3RqYECA', 'none', server.get_ydl_opts)
+        info = yt_downloader.extract_youtube_video_info('1Ynm3RqYECA', server.get_ydl_opts)
         ydl_opts = mock_ydl_cls.call_args[0][0]
         self.assertNotIn('extractor_args', ydl_opts)
         self.assertTrue(ydl_opts.get('noplaylist'))

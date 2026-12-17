@@ -9,6 +9,7 @@
 - 多網址並行批量解析 (`ThreadPoolExecutor`)
 - 智慧逐字稿流程：優先毫秒級直抓字幕；無字幕時自動下載 MP3 並由 AI 轉錄
 """
+import io
 import os
 import re
 import json
@@ -39,15 +40,25 @@ def _clean_error_message(msg):
     return _ANSI_ESCAPE_RE.sub('', str(msg or '')).strip()
 
 
-def _is_cookie_db_error(err):
-    s = str(err or '').lower()
-    return (
-        'cookie database' in s
-        or 'could not copy' in s
-        or 'dpapi' in s
-        or 'app-bound' in s
-        or 'failed to decrypt' in s
-    )
+COOKIES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cookies.txt')
+
+
+def cookies_version():
+    """cookies.txt 的修改時間；供快取判斷使用者是否已更換 Cookie。"""
+    try:
+        return os.path.getmtime(COOKIES_FILE)
+    except OSError:
+        return None
+
+
+def apply_cookies(opts):
+    """
+    所有 yt-dlp 任務統一使用專案根目錄的 cookies.txt；檔案不存在時以免 Cookie 模式執行。
+    以記憶體副本傳入，因為 yt-dlp 結束時會回寫 cookiefile，平行任務直接共用檔案會互相覆蓋。
+    """
+    if os.path.exists(COOKIES_FILE):
+        with open(COOKIES_FILE, encoding='utf-8-sig') as f:
+            opts['cookiefile'] = io.StringIO(f.read())
 
 
 def _is_http_cdn_retryable(err):
@@ -58,42 +69,6 @@ def _is_http_cdn_retryable(err):
         or 'http error 412' in s
         or 'unable to download video data' in s
     )
-
-
-def _run_with_cookie_fallback(cookies_browser, run_fn, progress_queue=None):
-    """
-    執行 yt-dlp 任務；若 Windows 上開啟中的瀏覽器 (如 Brave/Chrome) 鎖定 Cookie 資料庫，
-    依序自動降級嘗試專案目錄 cookies.txt 或免 Cookie ('none') 模式繼續完成任務。
-    """
-    chosen = (cookies_browser or 'brave').strip()
-    try:
-        return run_fn(chosen)
-    except Exception as e:
-        if not _is_cookie_db_error(e) or chosen == 'none':
-            raise
-
-        fallbacks = []
-        cookies_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cookies.txt')
-        if chosen != 'cookies.txt' and os.path.exists(cookies_file):
-            fallbacks.append('cookies.txt')
-        fallbacks.append('none')
-
-        last_err = e
-        for fb in fallbacks:
-            msg = (
-                f"⚠️ {chosen} 瀏覽器執行中鎖定 Cookie 資料庫，已自動切換為 "
-                f"{'cookies.txt' if fb == 'cookies.txt' else '免 Cookie 模式'} 繼續執行..."
-            )
-            logger.warning(f"{msg} (原始錯誤: {_clean_error_message(e)})")
-            if progress_queue:
-                progress_queue.put({'status': 'processing', 'percent': 5, 'message': msg})
-            try:
-                return run_fn(fb)
-            except Exception as fb_err:
-                last_err = fb_err
-                if not _is_cookie_db_error(fb_err):
-                    raise
-        raise last_err
 
 
 def sse_stream_response(worker_fn, heartbeat_interval=5.0):
@@ -164,7 +139,7 @@ def normalize_media_url(url_or_id):
     return f"https://www.youtube.com/watch?v={clean}"
 
 
-def _build_ydl_opts(cookies_browser='brave', extra_opts=None, get_ydl_opts_func=None, platform='youtube'):
+def _build_ydl_opts(extra_opts=None, get_ydl_opts_func=None, platform='youtube'):
     base_extra = {
         'retries': 5,
         'fragment_retries': 5,
@@ -177,7 +152,7 @@ def _build_ydl_opts(cookies_browser='brave', extra_opts=None, get_ydl_opts_func=
         base_extra.update(extra_opts)
 
     if get_ydl_opts_func:
-        return get_ydl_opts_func(cookies_browser, base_extra)
+        return get_ydl_opts_func(base_extra)
 
     opts = {
         'quiet': True,
@@ -186,13 +161,7 @@ def _build_ydl_opts(cookies_browser='brave', extra_opts=None, get_ydl_opts_func=
         'remote_components': ['ejs:github'],
         'js_runtimes': {'node': {}},
     }
-    if cookies_browser and cookies_browser != 'none':
-        if cookies_browser == 'cookies.txt':
-            cookies_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cookies.txt')
-            if os.path.exists(cookies_file):
-                opts['cookiefile'] = cookies_file
-        else:
-            opts['cookiesfrombrowser'] = (cookies_browser,)
+    apply_cookies(opts)
     opts.update(base_extra)
     return opts
 
@@ -282,13 +251,13 @@ def _build_qualities_list(info):
     return qualities
 
 
-def extract_media_info(url_or_id, cookies_browser='brave', get_ydl_opts_func=None, use_cache=True):
+def extract_media_info(url_or_id, get_ydl_opts_func=None, use_cache=True):
     """
     單次解析影片完整資訊：平台、基本中繼資料、可用畫質、全部字幕軌道。
     """
     clean_url = normalize_media_url(url_or_id)
     platform = detect_platform(clean_url)
-    cache_key = (clean_url, cookies_browser or 'brave')
+    cache_key = (clean_url, cookies_version())
 
     if use_cache:
         with _INFO_CACHE_LOCK:
@@ -296,23 +265,19 @@ def extract_media_info(url_or_id, cookies_browser='brave', get_ydl_opts_func=Non
             if cached and (time.time() - cached['ts']) < _INFO_CACHE_TTL:
                 return cached['data']
 
-    def _run_extract(effective_cookie):
-        opts = _build_ydl_opts(
-            cookies_browser=effective_cookie,
-            extra_opts={
-                'skip_download': True,
-                'quiet': True,
-                'no_warnings': True,
-                'noplaylist': True,
-                'ignore_no_formats_error': True,
-            },
-            get_ydl_opts_func=get_ydl_opts_func,
-            platform=platform,
-        )
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            return ydl.extract_info(clean_url, download=False)
-
-    info = _run_with_cookie_fallback(cookies_browser, _run_extract)
+    opts = _build_ydl_opts(
+        extra_opts={
+            'skip_download': True,
+            'quiet': True,
+            'no_warnings': True,
+            'noplaylist': True,
+            'ignore_no_formats_error': True,
+        },
+        get_ydl_opts_func=get_ydl_opts_func,
+        platform=platform,
+    )
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(clean_url, download=False)
 
     # 若為播放清單或合輯首頁，取第一個項目或維持主體
     if info and info.get('_type') == 'playlist' and info.get('entries'):
@@ -356,7 +321,6 @@ def download_media(
     url_or_id,
     quality='best',
     output_dir='',
-    cookies_browser='brave',
     progress_queue=None,
     get_ydl_opts_func=None,
     default_downloads_dir='',
@@ -465,57 +429,53 @@ def download_media(
 
     extra_opts['progress_hooks'] = [progress_hook]
 
-    def _run_download(effective_cookie):
-        def _execute(force_ipv4=False):
-            run_extra = dict(extra_opts)
-            if force_ipv4:
-                run_extra['force_ipv4'] = True
-            opts = _build_ydl_opts(effective_cookie, run_extra, get_ydl_opts_func, platform=platform)
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                info = ydl.extract_info(clean_url, download=True)
-                raw_filename = ydl.prepare_filename(info)
-                base, _ = os.path.splitext(raw_filename)
+    def _execute(force_ipv4=False):
+        run_extra = dict(extra_opts)
+        if force_ipv4:
+            run_extra['force_ipv4'] = True
+        opts = _build_ydl_opts(run_extra, get_ydl_opts_func, platform=platform)
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(clean_url, download=True)
+            raw_filename = ydl.prepare_filename(info)
+            base, _ = os.path.splitext(raw_filename)
 
-                if quality == 'audio_mp3':
-                    possible = [base + '.mp3', raw_filename]
-                elif quality in ('audio_m4a', 'audio_raw'):
-                    possible = [base + '.m4a', raw_filename]
-                else:
-                    possible = [base + '.mp4', base + '.mkv', base + '.webm', raw_filename]
+            if quality == 'audio_mp3':
+                possible = [base + '.mp3', raw_filename]
+            elif quality in ('audio_m4a', 'audio_raw'):
+                possible = [base + '.m4a', raw_filename]
+            else:
+                possible = [base + '.mp4', base + '.mkv', base + '.webm', raw_filename]
 
-                final_path = next((p for p in possible if os.path.exists(p)), None)
-                if not final_path:
-                    candidates = [
-                        os.path.join(target_dir, f)
-                        for f in os.listdir(target_dir)
-                        if os.path.isfile(os.path.join(target_dir, f))
-                    ]
-                    if not candidates:
-                        raise FileNotFoundError("找不到下載後的影音檔案")
-                    final_path = max(candidates, key=os.path.getmtime)
+            final_path = next((p for p in possible if os.path.exists(p)), None)
+            if not final_path:
+                candidates = [
+                    os.path.join(target_dir, f)
+                    for f in os.listdir(target_dir)
+                    if os.path.isfile(os.path.join(target_dir, f))
+                ]
+                if not candidates:
+                    raise FileNotFoundError("找不到下載後的影音檔案")
+                final_path = max(candidates, key=os.path.getmtime)
 
-                return final_path, os.path.basename(final_path), os.path.getsize(final_path)
+            return final_path, os.path.basename(final_path), os.path.getsize(final_path)
 
-        try:
-            return _execute(force_ipv4=False)
-        except Exception as dl_err:
-            if _is_http_cdn_retryable(dl_err):
-                if progress_queue:
-                    progress_queue.put({
-                        'status': 'processing',
-                        'percent': 10,
-                        'message': '⚠️ CDN 節點回傳錯誤，正在切換 IPv4 連線自動重試...',
-                    })
-                return _execute(force_ipv4=True)
-            raise
-
-    return _run_with_cookie_fallback(cookies_browser, _run_download, progress_queue=progress_queue)
+    try:
+        return _execute(force_ipv4=False)
+    except Exception as dl_err:
+        if _is_http_cdn_retryable(dl_err):
+            if progress_queue:
+                progress_queue.put({
+                    'status': 'processing',
+                    'percent': 10,
+                    'message': '⚠️ CDN 節點回傳錯誤，正在切換 IPv4 連線自動重試...',
+                })
+            return _execute(force_ipv4=True)
+        raise
 
 
 def run_smart_transcript(
     url,
     output_dir='',
-    cookies_browser='brave',
     fmt='srt',
     preferred_lang='auto',
     auto_ai_fallback=True,
@@ -541,7 +501,7 @@ def run_smart_transcript(
             progress_queue.put({'status': status, 'percent': pct, 'message': msg})
 
     _emit(5, '正在高速解析影片與字幕軌道...')
-    info = extract_media_info(url, cookies_browser=cookies_browser, get_ydl_opts_func=get_ydl_opts_func)
+    info = extract_media_info(url, get_ydl_opts_func=get_ydl_opts_func)
     tracks = info['subtitles']['tracks']
     title = info['title']
     platform = info['platform']
@@ -590,7 +550,6 @@ def run_smart_transcript(
                     url,
                     quality='audio_mp3',
                     output_dir=target_dir,
-                    cookies_browser=cookies_browser,
                     progress_queue=sub_q,
                     get_ydl_opts_func=get_ydl_opts_func,
                     default_downloads_dir=default_downloads_dir,
@@ -695,15 +654,13 @@ def register_media_routes(app, get_ydl_opts_func, default_downloads_dir):
         if request.method == 'POST':
             data = request.get_json() or {}
             url = (data.get('url') or '').strip()
-            cookies_browser = (data.get('cookies_browser') or 'brave').strip()
         else:
             url = (request.args.get('url') or '').strip()
-            cookies_browser = (request.args.get('cookies_browser') or 'brave').strip()
 
         if not url:
             return jsonify({'error': '請提供 YouTube 或 Bilibili 影片網址'}), 400
         try:
-            info = extract_media_info(url, cookies_browser, get_ydl_opts_func)
+            info = extract_media_info(url, get_ydl_opts_func)
             return jsonify({'success': True, 'info': info})
         except Exception as e:
             clean_msg = _clean_error_message(e)
@@ -714,7 +671,6 @@ def register_media_routes(app, get_ydl_opts_func, default_downloads_dir):
     def api_media_batch_inspect():
         data = request.get_json() or {}
         urls = [u.strip() for u in (data.get('urls') or []) if u and u.strip()]
-        cookies_browser = (data.get('cookies_browser') or 'brave').strip()
         if not urls:
             return jsonify({'error': '請至少提供一個影片網址'}), 400
 
@@ -722,7 +678,7 @@ def register_media_routes(app, get_ydl_opts_func, default_downloads_dir):
         max_workers = min(6, len(urls))
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             future_map = {
-                pool.submit(extract_media_info, u, cookies_browser, get_ydl_opts_func): idx
+                pool.submit(extract_media_info, u, get_ydl_opts_func): idx
                 for idx, u in enumerate(urls)
             }
             for fut in as_completed(future_map):
@@ -795,7 +751,6 @@ def register_media_routes(app, get_ydl_opts_func, default_downloads_dir):
             return sse_error_response('請提供 YouTube 或 Bilibili 影片網址')
 
         output_dir = (request.args.get('output_dir') or '').strip()
-        cookies_browser = (request.args.get('cookies_browser') or 'brave').strip()
         fmt = (request.args.get('format') or 'srt').strip().lower()
         preferred_lang = (request.args.get('lang') or 'auto').strip()
         auto_ai_fallback = request.args.get('auto_ai', 'true').lower() != 'false'
@@ -807,7 +762,6 @@ def register_media_routes(app, get_ydl_opts_func, default_downloads_dir):
             res = run_smart_transcript(
                 url=url,
                 output_dir=output_dir,
-                cookies_browser=cookies_browser,
                 fmt=fmt,
                 preferred_lang=preferred_lang,
                 auto_ai_fallback=auto_ai_fallback,
@@ -828,7 +782,6 @@ def register_media_routes(app, get_ydl_opts_func, default_downloads_dir):
         url = (request.args.get('url') or '').strip()
         quality = (request.args.get('quality') or 'best').strip()
         output_dir = (request.args.get('output_dir') or '').strip()
-        cookies_browser = (request.args.get('cookies_browser') or 'brave').strip()
 
         if not url:
             return sse_error_response('請提供影片網址')
@@ -837,7 +790,7 @@ def register_media_routes(app, get_ydl_opts_func, default_downloads_dir):
 
         def worker(progress_queue):
             out_path, out_filename, file_size = download_media(
-                url, quality, target_dir, cookies_browser, progress_queue,
+                url, quality, target_dir, progress_queue,
                 get_ydl_opts_func=get_ydl_opts_func,
                 default_downloads_dir=default_downloads_dir,
             )
@@ -860,12 +813,10 @@ def register_media_routes(app, get_ydl_opts_func, default_downloads_dir):
             url = (data.get('url') or '').strip()
             quality = (data.get('quality') or 'best').strip()
             custom_dir = (data.get('output_dir') or '').strip()
-            cookies_browser = (data.get('cookies_browser') or 'brave').strip()
         else:
             url = (request.args.get('url') or '').strip()
             quality = (request.args.get('quality') or 'best').strip()
             custom_dir = (request.args.get('output_dir') or '').strip()
-            cookies_browser = (request.args.get('cookies_browser') or 'brave').strip()
 
         if not url:
             return jsonify({'error': '請提供影片網址'}), 400
@@ -873,7 +824,7 @@ def register_media_routes(app, get_ydl_opts_func, default_downloads_dir):
         target_dir = custom_dir if custom_dir else default_downloads_dir
         try:
             out_path, out_filename, file_size = download_media(
-                url, quality, target_dir, cookies_browser, None,
+                url, quality, target_dir, None,
                 get_ydl_opts_func=get_ydl_opts_func,
                 default_downloads_dir=default_downloads_dir,
             )

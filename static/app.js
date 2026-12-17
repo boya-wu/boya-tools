@@ -5,7 +5,6 @@ let isBatchDownloading = false;
 
 // DOM Elements
 const searchTypeSelect = document.getElementById('search-type');
-const cookiesBrowserSelect = document.getElementById('cookies-browser');
 const urlInputGroup = document.getElementById('url-input-group');
 const urlLabel = document.getElementById('url-label');
 const targetUrlInput = document.getElementById('target-url');
@@ -74,14 +73,7 @@ btnSelectSubUrls.addEventListener('click', selectSubVideos);
 btnSelectAllUrls.addEventListener('click', selectAllVideos);
 btnCopySelectedUrls.addEventListener('click', copySelectedUrls);
 
-// Initialize Cookie browser and saved filters/search inputs from localStorage
-if (localStorage.getItem('cookies-browser')) {
-    cookiesBrowserSelect.value = localStorage.getItem('cookies-browser');
-}
-cookiesBrowserSelect.addEventListener('change', () => {
-    localStorage.setItem('cookies-browser', cookiesBrowserSelect.value);
-});
-
+// Initialize saved filters/search inputs from localStorage
 // Handle Search Type UI Changes
 function handleSearchTypeChange() {
     const val = searchTypeSelect.value;
@@ -117,8 +109,7 @@ async function fetchPlaylists() {
     
     showLoading(true);
     try {
-        const cookiesBrowser = cookiesBrowserSelect.value;
-        const res = await fetch(`/api/playlists?url=${encodeURIComponent(channelUrl)}&cookies_browser=${cookiesBrowser}`);
+        const res = await fetch(`/api/playlists?url=${encodeURIComponent(channelUrl)}`);
         const data = await res.json();
         
         if (!data.success) {
@@ -196,9 +187,8 @@ async function performSearch() {
     statFiltered.textContent = '0';
 
     try {
-        const cookiesBrowser = cookiesBrowserSelect.value;
         const needsDateEnrich = needsVideoDates();
-        const apiUrl = `/api/search?type=${type}&query=${encodeURIComponent(query)}&url=${encodeURIComponent(url)}&limit=${limit}&cookies_browser=${cookiesBrowser}&enrich_dates=${needsDateEnrich}`;
+        const apiUrl = `/api/search?type=${type}&query=${encodeURIComponent(query)}&url=${encodeURIComponent(url)}&limit=${limit}&enrich_dates=${needsDateEnrich}`;
         const res = await fetch(apiUrl);
         const data = await res.json();
 
@@ -378,8 +368,7 @@ async function applyFiltersAndSort() {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        video_ids: missingIds,
-                        cookies_browser: cookiesBrowserSelect.value
+                        video_ids: missingIds
                     })
                 });
                 const data = await res.json();
@@ -553,11 +542,10 @@ async function detectSubtitlesInBatch() {
     renderVideos();
 
     try {
-        const cookiesBrowser = cookiesBrowserSelect.value;
         const response = await fetch('/api/batch-info-stream', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ video_ids: ids, cookies_browser: cookiesBrowser })
+            body: JSON.stringify({ video_ids: ids })
         });
 
         if (!response.ok) {
@@ -632,11 +620,10 @@ async function detectSubtitlesInBatch() {
 }
 
 // Helper to download audio using SSE stream for progress tracking
-async function downloadAudioStreamHelper(videoId, cookiesBrowser, keyword, title, onProgress) {
+async function downloadAudioStreamHelper(videoId, keyword, title, onProgress) {
     return new Promise((resolve) => {
         const queryParams = new URLSearchParams({
             id: videoId,
-            cookies_browser: cookiesBrowser,
             keyword: keyword,
             title: title
         }).toString();
@@ -770,12 +757,11 @@ async function downloadPdfStreamHelper(pdfUrl, title, keyword, onProgress) {
 }
 
 // Helper to download YouTube video (MP4) using SSE stream for progress tracking
-async function downloadVideoStreamHelper(videoUrl, quality, cookiesBrowser, onProgress) {
+async function downloadVideoStreamHelper(videoUrl, quality, onProgress) {
     return new Promise((resolve) => {
         const queryParams = new URLSearchParams({
             url: videoUrl,
-            quality: quality || 'best',
-            cookies_browser: cookiesBrowser || 'none'
+            quality: quality || 'best'
         }).toString();
 
         const eventSource = new EventSource(`/api/download-yt-video-stream?${queryParams}`);
@@ -817,9 +803,8 @@ async function downloadVideo(videoUrl, buttonEl) {
     lucide.createIcons();
 
     const quality = searchVideoQualitySelect ? searchVideoQualitySelect.value : 'best';
-    const cookiesBrowser = cookiesBrowserSelect.value;
 
-    const res = await downloadVideoStreamHelper(videoUrl, quality, cookiesBrowser, (status, percent) => {
+    const res = await downloadVideoStreamHelper(videoUrl, quality, (status, percent) => {
         if (status === 'downloading') {
             buttonEl.innerHTML = `<i data-lucide="loader-2" class="spin"></i> 下載影片 (${percent}%)`;
             lucide.createIcons();
@@ -914,8 +899,7 @@ async function downloadAudio(videoId, buttonEl, keyword = '', title = '') {
     buttonEl.innerHTML = '<i data-lucide="loader-2" class="spin"></i> 下載音訊中 (0%)';
     lucide.createIcons();
     
-    const cookiesBrowser = cookiesBrowserSelect.value;
-    const res = await downloadAudioStreamHelper(videoId, cookiesBrowser, keyword, title, (status, percent) => {
+    const res = await downloadAudioStreamHelper(videoId, keyword, title, (status, percent) => {
         if (status === 'downloading') {
             buttonEl.innerHTML = `<i data-lucide="loader-2" class="spin"></i> 下載中 (${percent}%)`;
             lucide.createIcons();
@@ -1185,7 +1169,6 @@ const batchOptDownloadMp3 = document.getElementById('batch-opt-download-mp3');
 const batchOptDownloadPdf = document.getElementById('batch-opt-download-pdf');
 const batchResultsLimitInput = document.getElementById('batch-results-limit');
 const batchConcurrencyInput = document.getElementById('batch-concurrency');
-const batchCookiesBrowserSelect = document.getElementById('batch-cookies-browser');
 const btnBatchStart = document.getElementById('btn-batch-start');
 const btnBatchStop = document.getElementById('btn-batch-stop');
 const batchStatProgress = document.getElementById('batch-stat-progress');
@@ -1233,7 +1216,6 @@ const tabTwitter = document.getElementById('tab-twitter');
 const twitterSectionContainer = document.getElementById('twitter-section-container');
 const twitterFolderPathInput = document.getElementById('twitter-folder-path');
 const twitterUrlsInput = document.getElementById('twitter-urls');
-const twitterCookiesBrowserSelect = document.getElementById('twitter-cookies-browser');
 const btnTwitterStart = document.getElementById('btn-twitter-start');
 const btnTwitterStop = document.getElementById('btn-twitter-stop');
 const twitterStatProgress = document.getElementById('twitter-stat-progress');
@@ -1673,7 +1655,6 @@ async function startBatchAutomation() {
     batchOptDownloadPdf.disabled = true;
     batchResultsLimitInput.disabled = true;
     batchConcurrencyInput.disabled = true;
-    batchCookiesBrowserSelect.disabled = true;
 
     batchStatProgress.textContent = `準備執行 (0 / ${keywords.length})`;
     batchOverallProgressBar.style.width = '0%';
@@ -1727,7 +1708,6 @@ async function startBatchAutomation() {
     // Execute keywords with controlled concurrency
     let completedCount = 0;
     const limit = batchResultsLimitInput.value;
-    const cookiesBrowser = batchCookiesBrowserSelect.value;
     const concurrency = Math.min(5, Math.max(1, parseInt(batchConcurrencyInput.value, 10) || 2));
     logToConsole(`[系統] 並行關鍵字數: ${concurrency}（後端已啟用 YouTube 流量節流）`);
 
@@ -1740,7 +1720,6 @@ async function startBatchAutomation() {
                 runDownloadMp3,
                 runDownloadPdf,
                 limit,
-                cookiesBrowser,
                 onComplete: () => {
                     completedCount++;
                     batchStatProgress.textContent = `正在執行 (${completedCount} / ${keywords.length})`;
@@ -1763,14 +1742,13 @@ async function startBatchAutomation() {
     batchOptDownloadPdf.disabled = false;
     batchResultsLimitInput.disabled = false;
     batchConcurrencyInput.disabled = false;
-    batchCookiesBrowserSelect.disabled = false;
 
     batchStatProgress.textContent = shouldStopBatch ? '已停止' : '全數執行完畢';
     logToConsole(shouldStopBatch ? '[系統] ⚠️ 批次自動化任務已手動停止。' : '[系統] 🎉 批次自動化任務已全部結束！');
 }
 
 async function processBatchKeyword(task, index, total, opts) {
-    const { runSaveUrls, runDownloadMp3, runDownloadPdf, limit, cookiesBrowser, onComplete } = opts;
+    const { runSaveUrls, runDownloadMp3, runDownloadPdf, limit, onComplete } = opts;
     const kw = task.keyword;
 
     if (shouldStopBatch) return;
@@ -1842,7 +1820,7 @@ async function processBatchKeyword(task, index, total, opts) {
         updateStepState(task.stepYtSearch, 'active', '搜尋中...');
         logToConsole(`[YT] 正在搜尋 YouTube 影片: "${kw}" (限制: ${limit})`);
         try {
-            const searchRes = await fetch(`/api/search?type=global&query=${encodeURIComponent(kw)}&limit=${limit}&cookies_browser=${cookiesBrowser}&enrich_dates=${needsDateEnrich}`);
+            const searchRes = await fetch(`/api/search?type=global&query=${encodeURIComponent(kw)}&limit=${limit}&enrich_dates=${needsDateEnrich}`);
             const searchData = await searchRes.json();
 
             if (searchData.success && searchData.results && searchData.results.length > 0) {
@@ -1881,7 +1859,7 @@ async function processBatchKeyword(task, index, total, opts) {
             const subRes = await fetch('/api/batch-info', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ video_ids: ids, cookies_browser: cookiesBrowser })
+                body: JSON.stringify({ video_ids: ids })
             });
             const subData = await subRes.json();
 
@@ -1951,7 +1929,7 @@ async function processBatchKeyword(task, index, total, opts) {
                     logToConsole(`[YT] 正在下載音訊 (${j + 1}/${noSubVideos.length}): "${v.title}"`);
                     try {
                         updateStepState(task.stepYtAction, 'active', `下載音訊 (${j + 1}/${noSubVideos.length})...`);
-                        const res = await downloadAudioStreamHelper(v.id, cookiesBrowser, kw, v.title, (status, percent) => {
+                        const res = await downloadAudioStreamHelper(v.id, kw, v.title, (status, percent) => {
                             if (status === 'downloading') {
                                 updateStepState(task.stepYtAction, 'active', `下載中 (${percent}%)...`);
                             } else if (status === 'saving') {
@@ -2077,9 +2055,6 @@ function loadSavedFiltersAndSearch() {
     if (localStorage.getItem('batch-concurrency')) {
         batchConcurrencyInput.value = localStorage.getItem('batch-concurrency');
     }
-    if (localStorage.getItem('batch-cookies-browser')) {
-        batchCookiesBrowserSelect.value = localStorage.getItem('batch-cookies-browser');
-    }
 
     // Word2MD Page
     if (localStorage.getItem('word2md-folder-path')) {
@@ -2151,9 +2126,6 @@ batchResultsLimitInput.addEventListener('input', () => {
 });
 batchConcurrencyInput.addEventListener('input', () => {
     localStorage.setItem('batch-concurrency', batchConcurrencyInput.value);
-});
-batchCookiesBrowserSelect.addEventListener('change', () => {
-    localStorage.setItem('batch-cookies-browser', batchCookiesBrowserSelect.value);
 });
 
 word2mdFolderPathInput.addEventListener('input', () => {
@@ -3106,14 +3078,6 @@ if (twitterFolderPathInput) {
         localStorage.setItem('twitter-folder-path', twitterFolderPathInput.value);
     });
 }
-if (twitterCookiesBrowserSelect) {
-    if (localStorage.getItem('twitter-cookies-browser')) {
-        twitterCookiesBrowserSelect.value = localStorage.getItem('twitter-cookies-browser');
-    }
-    twitterCookiesBrowserSelect.addEventListener('change', () => {
-        localStorage.setItem('twitter-cookies-browser', twitterCookiesBrowserSelect.value);
-    });
-}
 if (twitterUrlsInput) {
     if (localStorage.getItem('twitter-urls')) {
         twitterUrlsInput.value = localStorage.getItem('twitter-urls');
@@ -3143,8 +3107,7 @@ function downloadTwitterStreamHelper(url, outputDir, onProgress) {
     return new Promise((resolve) => {
         const queryParams = new URLSearchParams({
             url: url,
-            output_dir: outputDir || '',
-            cookies_browser: twitterCookiesBrowserSelect.value
+            output_dir: outputDir || ''
         }).toString();
 
         const eventSource = new EventSource(`/api/download-twitter-stream?${queryParams}`);

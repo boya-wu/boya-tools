@@ -143,11 +143,11 @@ class TestPublicFlaskEndpoints(unittest.TestCase):
     def setUp(self):
         self.client = server.app.test_client()
 
-    def test_home_page_exposes_brave_default_and_gemini_controls(self):
+    def test_home_page_exposes_gemini_controls_without_cookie_source_picker(self):
         resp = self.client.get('/')
         self.assertEqual(resp.status_code, 200)
         html = resp.data.decode('utf-8')
-        self.assertIn('<option value="brave" selected>', html)
+        self.assertNotIn('cookies-browser', html)
         self.assertIn('yt-dl-google-api-key', html)
         self.assertIn('gemini-3.8-flash', html)
 

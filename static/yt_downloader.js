@@ -3,7 +3,6 @@
 // =========================================================================
 document.addEventListener('DOMContentLoaded', () => {
     const ytDlFolderPathInput = document.getElementById('yt-dl-folder-path');
-    const ytDlCookiesBrowserSelect = document.getElementById('yt-dl-cookies-browser');
     const ytDlTargetQualitySelect = document.getElementById('yt-dl-target-quality');
     const ytDlQualityHint = document.getElementById('yt-dl-quality-hint');
     const ytDlUrlsInput = document.getElementById('yt-dl-urls');
@@ -100,11 +99,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     bindRememberSelect(ytDlFolderPathInput, 'yt-dl-folder-path');
-    if (ytDlCookiesBrowserSelect && !localStorage.getItem('yt-dl-brave-default-migrated')) {
-        localStorage.setItem('yt-dl-cookies-browser', 'brave');
-        localStorage.setItem('yt-dl-brave-default-migrated', 'true');
-    }
-    bindRememberSelect(ytDlCookiesBrowserSelect, 'yt-dl-cookies-browser');
     bindRememberSelect(ytDlTargetQualitySelect, 'yt-dl-target-quality');
     bindRememberSelect(ytDlSubFormatSelect, 'yt-dl-sub-format');
     bindRememberSelect(ytDlSubLangSelect, 'yt-dl-sub-lang');
@@ -389,7 +383,6 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        const cookiesBrowser = ytDlCookiesBrowserSelect ? ytDlCookiesBrowserSelect.value : 'brave';
         if (btnYtDlParse) {
             btnYtDlParse.disabled = true;
             btnYtDlParse.innerHTML = '<i data-lucide="loader" class="spin"></i> 正在極速解析中...';
@@ -404,7 +397,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const resp = await fetch('/api/media/inspect', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ url, cookies_browser: cookiesBrowser }),
+                    body: JSON.stringify({ url }),
                 });
                 const data = await resp.json();
                 if (!data.success) throw new Error(data.error || '無法取得影片資訊');
@@ -452,7 +445,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const resp = await fetch('/api/media/batch-inspect', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ urls, cookies_browser: cookiesBrowser }),
+                    body: JSON.stringify({ urls }),
                 });
                 const data = await resp.json();
                 if (!data.success) throw new Error(data.error || '批次解析失敗');
@@ -561,7 +554,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const outputDir = ytDlFolderPathInput ? ytDlFolderPathInput.value.trim() : '';
-        const cookiesBrowser = ytDlCookiesBrowserSelect ? ytDlCookiesBrowserSelect.value : 'brave';
         const fmt = ytDlSubFormatSelect ? ytDlSubFormatSelect.value : 'srt';
         const lang = ytDlSubLangSelect ? ytDlSubLangSelect.value : 'auto';
         const aiEngine = ytDlAiEngineSelect ? ytDlAiEngineSelect.value : 'google_gemini';
@@ -602,7 +594,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const qs = new URLSearchParams({
                 url,
                 output_dir: outputDir,
-                cookies_browser: cookiesBrowser,
                 format: fmt,
                 lang,
                 ai_engine: aiEngine,
@@ -679,7 +670,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const outputDir = ytDlFolderPathInput ? ytDlFolderPathInput.value.trim() : '';
-        const cookiesBrowser = ytDlCookiesBrowserSelect ? ytDlCookiesBrowserSelect.value : 'brave';
         const quality = ytDlTargetQualitySelect ? ytDlTargetQualitySelect.value : 'best';
         const qualityText = ytDlTargetQualitySelect && ytDlTargetQualitySelect.selectedOptions[0]
             ? ytDlTargetQualitySelect.selectedOptions[0].textContent
@@ -721,7 +711,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 url,
                 quality: quality || 'best',
                 output_dir: outputDir || '',
-                cookies_browser: cookiesBrowser || 'brave',
             }).toString();
 
             const res = await openSseTask(`/api/media/download-stream?${queryParams}`, (percent, msg) => {

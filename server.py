@@ -15,8 +15,9 @@ from media_downloader import (
     download_media,
     sse_stream_response,
     register_media_routes,
+    apply_cookies,
+    cookies_version,
     _clean_error_message,
-    _run_with_cookie_fallback,
 )
 
 # Set up logging
@@ -148,44 +149,31 @@ def format_video_entry(entry, uploader_fallback=None):
         'is_live': bool(entry.get('is_live') or entry.get('live_status') == 'is_live'),
     }
 
-def _apply_cookie_opts(opts, cookies_browser):
-    if cookies_browser and cookies_browser != 'none':
-        if cookies_browser == 'cookies.txt':
-            cookies_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cookies.txt')
-            if os.path.exists(cookies_file):
-                opts['cookiefile'] = cookies_file
-        else:
-            opts['cookiesfrombrowser'] = (cookies_browser,)
-
-def enrich_upload_date(video_id, cookies_browser):
+def enrich_upload_date(video_id):
     url = f"https://www.youtube.com/watch?v={video_id}"
-
-    def _run(effective_cookie):
-        # Avoid forcing web_embedded/n-challenge and ignore format errors when only upload_date is needed
-        opts = {
-            'quiet': True,
-            'no_warnings': True,
-            'logger': logger,
-            'skip_download': True,
-            'ignore_no_formats_error': True,
-            'noplaylist': True,
-        }
-        _apply_cookie_opts(opts, effective_cookie)
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            return extract_info_rate_limited(ydl, url)
-
+    # Avoid forcing web_embedded/n-challenge and ignore format errors when only upload_date is needed
+    opts = {
+        'quiet': True,
+        'no_warnings': True,
+        'logger': logger,
+        'skip_download': True,
+        'ignore_no_formats_error': True,
+        'noplaylist': True,
+    }
     try:
-        info = _run_with_cookie_fallback(cookies_browser or 'none', _run)
-        upload_date = info.get('upload_date')
-        timestamp = info.get('timestamp') or info.get('release_timestamp')
-        if not upload_date and timestamp:
-            upload_date = time.strftime('%Y%m%d', time.localtime(timestamp))
-        return upload_date, timestamp
+        apply_cookies(opts)
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = extract_info_rate_limited(ydl, url)
+            upload_date = info.get('upload_date')
+            timestamp = info.get('timestamp') or info.get('release_timestamp')
+            if not upload_date and timestamp:
+                upload_date = time.strftime('%Y%m%d', time.localtime(timestamp))
+            return upload_date, timestamp
     except Exception as e:
         logger.warning(f"Failed to enrich upload_date for {video_id}: {e}")
         return None, None
 
-def get_ydl_opts(cookies_browser=None, extra_opts=None):
+def get_ydl_opts(extra_opts=None):
     opts = {
         'quiet': True,
         'no_warnings': True,
@@ -193,31 +181,28 @@ def get_ydl_opts(cookies_browser=None, extra_opts=None):
         'remote_components': ['ejs:github'],
         'js_runtimes': {'node': {}},
     }
-    _apply_cookie_opts(opts, cookies_browser)
+    apply_cookies(opts)
     if extra_opts:
         opts.update(extra_opts)
     return opts
 
-def extract_flat_info(url_or_query, cookies_browser):
-    """只取清單資料；瀏覽器鎖住 Cookie 資料庫時，自動改用 cookies.txt 或免 Cookie 重試。"""
-    def _run(effective_cookie):
-        opts = get_ydl_opts(effective_cookie, {'extract_flat': True})
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            return extract_info_rate_limited(ydl, url_or_query)
-    return _run_with_cookie_fallback(cookies_browser or 'none', _run)
+def extract_flat_info(url_or_query):
+    with yt_dlp.YoutubeDL(get_ydl_opts({'extract_flat': True})) as ydl:
+        return extract_info_rate_limited(ydl, url_or_query)
 
 _ydl_local = threading.local()
 
-def get_thread_ydl(cookies_browser):
-    key = f"ydl_{cookies_browser}"
-    if not hasattr(_ydl_local, key):
-        opts = get_ydl_opts(cookies_browser, {
+def get_thread_ydl():
+    # cookies.txt 更新後要重建，否則執行緒會一直沿用舊 Cookie
+    version = cookies_version()
+    if not hasattr(_ydl_local, 'ydl') or _ydl_local.version != version:
+        _ydl_local.ydl = yt_dlp.YoutubeDL(get_ydl_opts({
             'skip_download': True,
             'ignore_no_formats_error': True,
             'noplaylist': True,
-        })
-        setattr(_ydl_local, key, yt_dlp.YoutubeDL(opts))
-    return getattr(_ydl_local, key)
+        }))
+        _ydl_local.version = version
+    return _ydl_local.ydl
 
 @app.route('/')
 def index():
@@ -232,7 +217,6 @@ def api_search():
     query = request.args.get('query', '').strip()
     target_url = request.args.get('url', '').strip()
     limit = int(request.args.get('limit', 20))
-    cookies_browser = request.args.get('cookies_browser', 'none')
     
     if limit < 1:
         limit = 100
@@ -249,7 +233,7 @@ def api_search():
             
             # Global YouTube search
             # Use ytsearchN:query pattern
-            info = extract_flat_info(f"ytsearch{limit}:{query}", cookies_browser)
+            info = extract_flat_info(f"ytsearch{limit}:{query}")
             if 'entries' in info:
                 for entry in info['entries']:
                     if entry:
@@ -262,7 +246,7 @@ def api_search():
             resolved_target_url = normalize_youtube_target_url(target_url, search_type)
 
             # yt-dlp can resolve channel handle or name. Let's do flat extraction
-            info = extract_flat_info(resolved_target_url, cookies_browser)
+            info = extract_flat_info(resolved_target_url)
 
             # If we got a list/playlist back
             if 'entries' in info:
@@ -297,7 +281,7 @@ def api_search():
             missing = [r for r in results if not r.get('upload_date') and r.get('id')]
             if missing:
                 futures = {
-                    executor.submit(enrich_upload_date, r['id'], cookies_browser): r
+                    executor.submit(enrich_upload_date, r['id']): r
                     for r in missing
                 }
                 for future in as_completed(futures):
@@ -326,14 +310,13 @@ def api_enrich_dates():
     """
     data = request.get_json() or {}
     video_ids = [vid for vid in (data.get('video_ids') or []) if vid]
-    cookies_browser = data.get('cookies_browser', 'none')
 
     if not video_ids:
         return jsonify({'success': True, 'dates': {}})
 
     dates = {}
     futures = {
-        executor.submit(enrich_upload_date, vid, cookies_browser): vid
+        executor.submit(enrich_upload_date, vid): vid
         for vid in video_ids
     }
     for future in as_completed(futures):
@@ -356,7 +339,6 @@ def api_playlists():
     Get playlists from a channel URL
     """
     channel_url = request.args.get('url', '').strip()
-    cookies_browser = request.args.get('cookies_browser', 'none')
     if not channel_url:
         return jsonify({'error': 'Channel URL is required'}), 400
         
@@ -374,12 +356,12 @@ def api_playlists():
             else:
                 target = channel_url + '/playlists'
                 
-        info = extract_flat_info(target, cookies_browser)
+        info = extract_flat_info(target)
         playlists = extract_playlist_items(info)
 
         # If no playlists found directly via /playlists, try original URL
         if not playlists and target != channel_url:
-            info_orig = extract_flat_info(channel_url, cookies_browser)
+            info_orig = extract_flat_info(channel_url)
             playlists = extract_playlist_items(info_orig)
 
         return jsonify({
@@ -393,16 +375,13 @@ def api_playlists():
         logger.error(f"Failed to fetch playlists: {err_msg}")
         return jsonify({'error': err_msg}), 500
 
-def check_subtitle_single(video_id, cookies_browser=None):
+def check_subtitle_single(video_id):
     """
     Worker task to check subtitles for a single video.
     """
     url = f"https://www.youtube.com/watch?v={video_id}"
     try:
-        info = _run_with_cookie_fallback(
-            cookies_browser or 'none',
-            lambda effective_cookie: extract_info_rate_limited(get_thread_ydl(effective_cookie), url),
-        )
+        info = extract_info_rate_limited(get_thread_ydl(), url)
         subtitles = info.get('subtitles', {}) or {}
         auto_subs = info.get('automatic_captions', {}) or {}
         
@@ -431,7 +410,6 @@ def api_batch_info():
     """
     data = request.get_json() or {}
     video_ids = data.get('video_ids', [])
-    cookies_browser = data.get('cookies_browser', 'none')
     
     if not video_ids:
         return jsonify({'error': 'No video IDs provided'}), 400
@@ -446,7 +424,7 @@ def api_batch_info():
     results = []
     for i in range(0, len(video_ids), chunk_size):
         chunk = video_ids[i:i + chunk_size]
-        futures = [executor.submit(check_subtitle_single, vid, cookies_browser) for vid in chunk]
+        futures = [executor.submit(check_subtitle_single, vid) for vid in chunk]
         results.extend(f.result() for f in futures)
         if i + chunk_size < len(video_ids) and chunk_delay > 0:
             time.sleep(chunk_delay)
@@ -466,7 +444,6 @@ def api_batch_info_stream():
     """
     data = request.get_json() or {}
     video_ids = data.get('video_ids', [])
-    cookies_browser = data.get('cookies_browser', 'none')
     
     if not video_ids:
         return jsonify({'error': 'No video IDs provided'}), 400
@@ -477,7 +454,7 @@ def api_batch_info_stream():
         completed = 0
 
         def worker(vid):
-            res = check_subtitle_single(vid, cookies_browser)
+            res = check_subtitle_single(vid)
             result_queue.put(res)
 
         for vid in video_ids:
@@ -501,7 +478,6 @@ def api_download_mp3():
     Download a video and convert it to MP3 (delegated to unified media_downloader).
     """
     video_id = request.args.get('id', '').strip()
-    cookies_browser = request.args.get('cookies_browser', 'none')
     keyword = request.args.get('keyword', '').strip()
     title = request.args.get('title', '').strip()
     if not video_id:
@@ -516,7 +492,6 @@ def api_download_mp3():
             video_url,
             quality='audio_mp3',
             output_dir=target_dir,
-            cookies_browser=cookies_browser,
             get_ydl_opts_func=get_ydl_opts,
             default_downloads_dir=DOWNLOADS_DIR,
             filename_override=base_name,
@@ -571,7 +546,7 @@ def find_existing_audio(video_id, keyword='', title=''):
             return path, f"{base}.{ext}"
     return None, None
 
-def download_audio(video_id, cookies_browser, keyword='', title='', progress_queue=None):
+def download_audio(video_id, keyword='', title='', progress_queue=None):
     video_url = f"https://www.youtube.com/watch?v={video_id}"
     target_dir = audio_target_dir(video_id, keyword)
     base = audio_base_name(video_id, title)
@@ -580,7 +555,6 @@ def download_audio(video_id, cookies_browser, keyword='', title='', progress_que
             video_url,
             quality='audio_raw',
             output_dir=target_dir,
-            cookies_browser=cookies_browser,
             progress_queue=progress_queue,
             get_ydl_opts_func=get_ydl_opts,
             default_downloads_dir=DOWNLOADS_DIR,
@@ -595,7 +569,6 @@ def download_audio(video_id, cookies_browser, keyword='', title='', progress_que
 @app.route('/api/download-audio-stream', methods=['GET'])
 def api_download_audio_stream():
     video_id = request.args.get('id', '').strip()
-    cookies_browser = request.args.get('cookies_browser', 'none')
     keyword = request.args.get('keyword', '').strip()
     title = request.args.get('title', '').strip()
     if not video_id:
@@ -603,7 +576,7 @@ def api_download_audio_stream():
 
     def worker(progress_queue):
         output_path, output_filename, err = download_audio(
-            video_id, cookies_browser, keyword, title, progress_queue
+            video_id, keyword, title, progress_queue
         )
         if err:
             progress_queue.put({'status': 'error', 'message': err})
@@ -617,7 +590,6 @@ def api_download_audio_stream():
 @app.route('/api/download-audio', methods=['GET'])
 def api_download_audio():
     video_id = request.args.get('id', '').strip()
-    cookies_browser = request.args.get('cookies_browser', 'none')
     keyword = request.args.get('keyword', '').strip()
     title = request.args.get('title', '').strip()
     if not video_id:
@@ -629,7 +601,7 @@ def api_download_audio():
             return jsonify({'success': True, 'filename': output_filename, 'path': output_path})
         return send_file(output_path, as_attachment=True, download_name=output_filename)
 
-    output_path, output_filename, err = download_audio(video_id, cookies_browser, keyword, title)
+    output_path, output_filename, err = download_audio(video_id, keyword, title)
     if err:
         return jsonify({'error': err}), 500
     if keyword:
@@ -2281,33 +2253,29 @@ def fetch_fxtwitter_status(screen_name, status_id, progress_queue, attempts=4):
     return None
 
 
-def download_twitter_via_ytdlp(screen_name, status_id, output_dir, cookies_browser, progress_queue):
+def download_twitter_via_ytdlp(screen_name, status_id, output_dir, progress_queue):
     """fxtwitter 查無推文時的備援：由 yt-dlp 直接向 X 取得影片，可帶登入 Cookie。"""
-    progress_queue.put({'status': 'processing', 'percent': 8, 'message': f'改用 yt-dlp 直接向 X 取得影片 (Cookie 來源: {cookies_browser})...'})
+    progress_queue.put({'status': 'processing', 'percent': 8, 'message': '改用 yt-dlp 直接向 X 取得影片...'})
     try:
         return download_media(
             f"https://x.com/{screen_name}/status/{status_id}",
             quality='best',
             output_dir=output_dir,
-            cookies_browser=cookies_browser,
             progress_queue=progress_queue,
             get_ydl_opts_func=get_ydl_opts,
             filename_override=f"{screen_name}_{status_id}",
         )
     except Exception as e:
         detail = re.sub(r'\x1b\[[0-9;]*m', '', str(e)).strip()
-        if cookies_browser == 'none':
-            hint = '推文可能有年齡限制或已刪除。若瀏覽器登入後看得到，請在「Cookie 來源」選擇已登入 X 的瀏覽器再試'
-        else:
-            hint = f'已嘗試 Cookie 來源 {cookies_browser} 仍失敗。請確認該來源已登入 X，且登入後看得到這則推文；若瀏覽器 Cookie 讀不到，可改匯出 cookies.txt'
+        hint = '推文可能有年齡限制或已刪除。若瀏覽器登入後看得到，請重新匯出已登入 X 的 cookies.txt 到專案根目錄再試'
         raise RuntimeError(f'{hint}（原始錯誤: {detail}）') from e
 
 
-def download_twitter_video(url, output_dir=None, cookies_browser='none'):
-    return download_twitter_video_stream_helper(url, output_dir, queue.Queue(), cookies_browser)
+def download_twitter_video(url, output_dir=None):
+    return download_twitter_video_stream_helper(url, output_dir, queue.Queue())
 
 
-def download_twitter_video_stream_helper(url, output_dir, progress_queue, cookies_browser='none'):
+def download_twitter_video_stream_helper(url, output_dir, progress_queue):
     import urllib.request
 
     if not output_dir:
@@ -2328,7 +2296,7 @@ def download_twitter_video_stream_helper(url, output_dir, progress_queue, cookie
 
     tweet_data = fetch_fxtwitter_status(screen_name, status_id, progress_queue)
     if tweet_data is None:
-        return download_twitter_via_ytdlp(screen_name, status_id, output_dir, cookies_browser, progress_queue)
+        return download_twitter_via_ytdlp(screen_name, status_id, output_dir, progress_queue)
 
     text = tweet_data.get('text', '').strip()
 
@@ -2387,7 +2355,6 @@ def download_twitter_video_stream_helper(url, output_dir, progress_queue, cookie
 def api_download_twitter_stream():
     url = request.args.get('url', '').strip()
     output_dir = request.args.get('output_dir', '').strip()
-    cookies_browser = request.args.get('cookies_browser', 'none').strip() or 'none'
 
     if not url:
         return Response("data: " + json.dumps({'status': 'error', 'message': '請提供 Twitter / X 影片網址'}, ensure_ascii=False) + "\n\n", mimetype='text/event-stream')
@@ -2399,7 +2366,7 @@ def api_download_twitter_stream():
 
         def worker():
             try:
-                out_path, out_filename, file_size = download_twitter_video_stream_helper(url, target_dir, progress_queue, cookies_browser)
+                out_path, out_filename, file_size = download_twitter_video_stream_helper(url, target_dir, progress_queue)
                 progress_queue.put({
                     'status': 'finished',
                     'percent': 100,
@@ -2432,18 +2399,16 @@ def api_download_twitter_video():
         data = request.get_json() or {}
         url = data.get('url', '').strip()
         custom_dir = data.get('output_dir', '').strip()
-        cookies_browser = data.get('cookies_browser', 'none').strip() or 'none'
     else:
         url = request.args.get('url', '').strip()
         custom_dir = request.args.get('output_dir', '').strip()
-        cookies_browser = request.args.get('cookies_browser', 'none').strip() or 'none'
         
     if not url:
         return jsonify({'error': '請提供 Twitter / X 影片網址'}), 400
         
     try:
         target_dir = custom_dir if custom_dir else DOWNLOADS_DIR
-        out_path, out_filename, file_size = download_twitter_video(url, target_dir, cookies_browser)
+        out_path, out_filename, file_size = download_twitter_video(url, target_dir)
         return jsonify({
             'success': True,
             'filename': out_filename,
