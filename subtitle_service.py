@@ -52,7 +52,7 @@ LANG_LABELS = {
 LANG_PRIORITY = [
     'zh-hant', 'zh-tw', 'zh-hk',
     'zh-hans', 'zh-cn', 'zh', 'ai-zh',
-    'en', 'en-us', 'en-gb', 'en-orig',
+    'en', 'en-us', 'en-gb',
     'ja', 'ko',
 ]
 
@@ -66,11 +66,9 @@ def sanitize_filename_part(name, max_len=120):
     return cleaned[:max_len].strip()
 
 
-def _lang_label(lang_code, orig_name=None, is_auto=False, is_translated=False):
+def _lang_label(lang_code, orig_name=None, is_auto=False):
     key = (lang_code or '').lower()
     base = LANG_LABELS.get(key) or orig_name or lang_code or '未知語言'
-    if is_translated:
-        return f"{base} (即時翻譯)"
     if is_auto and 'AI' not in base and '自動' not in base:
         return f"{base} (自動字幕)"
     return base
@@ -79,10 +77,9 @@ def _lang_label(lang_code, orig_name=None, is_auto=False, is_translated=False):
 def _lang_sort_key(track):
     lang = (track.get('lang') or '').lower()
     is_auto = track.get('is_auto', False)
-    is_translated = track.get('is_translated', False)
 
-    # 手動字幕最優先，其次自動字幕，最後即時翻譯
-    tier = 2 if is_translated else (1 if is_auto else 0)
+    # 手動字幕最優先，其次自動字幕
+    tier = 1 if is_auto else 0
 
     rank = len(LANG_PRIORITY)
     for idx, p in enumerate(LANG_PRIORITY):
@@ -119,12 +116,14 @@ def _select_best_fmt_item(fmt_list, platform='youtube'):
     return None
 
 
-def _build_youtube_translated_url(base_url, target_lang='zh-Hant'):
-    parsed = urllib.parse.urlparse(base_url)
-    qs = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
-    qs['tlang'] = [target_lang]
-    new_query = urllib.parse.urlencode(qs, doseq=True)
-    return urllib.parse.urlunparse(parsed._replace(query=new_query))
+def _is_fetchable_youtube_item(item):
+    """
+    排除 yt-dlp 混入、但無法直抓的 YouTube 字幕項目：
+    - 帶 tlang 的機器翻譯 (每支影片約 150 種語言，直抓會被 YouTube 以 429 拒絕)
+    - HLS 播放清單 (.m3u8)，內容只是索引，且與手動字幕重複
+    """
+    parsed = urllib.parse.urlparse(item.get('url') or '')
+    return 'tlang' not in urllib.parse.parse_qs(parsed.query) and not parsed.path.endswith('.m3u8')
 
 
 def _normalize_url(url):
@@ -190,7 +189,6 @@ def fetch_bilibili_subtitles_fallback(info, headers=None):
                 'lang': lang,
                 'label': _lang_label(lang, s.get('lan_doc'), is_auto=is_auto),
                 'is_auto': is_auto,
-                'is_translated': False,
                 'url': sub_url,
                 'ext': 'json',
             })
@@ -203,7 +201,7 @@ def fetch_bilibili_subtitles_fallback(info, headers=None):
 def extract_subtitle_tracks(info, platform='youtube', bilibili_fallback=True):
     """
     從 yt-dlp 的 info 字典標準化提取所有可用字幕軌道。
-    回傳：[{lang, label, is_auto, is_translated, url, ext}]
+    回傳：[{lang, label, is_auto, url, ext}]
     """
     if not info:
         return []
@@ -218,13 +216,17 @@ def extract_subtitle_tracks(info, platform='youtube', bilibili_fallback=True):
             # 跳過 yt-dlp 虛擬 live_chat
             if lang == 'live_chat':
                 continue
+            if platform == 'youtube':
+                fmt_list = [f for f in fmt_list or [] if _is_fetchable_youtube_item(f)]
+                # 「en-orig」與「en」是同一條原始字幕，合併為一條
+                lang = lang.removesuffix('-orig')
             best = _select_best_fmt_item(fmt_list, platform=platform)
             if not best:
                 continue
             url = _normalize_url(best.get('url'))
             ext = (best.get('ext') or ('json' if platform == 'bilibili' else 'vtt')).lower()
             orig_name = best.get('name')
-            key = (lang.lower(), is_auto, False)
+            key = (lang.lower(), is_auto)
             if key in seen_keys:
                 continue
             seen_keys.add(key)
@@ -232,7 +234,6 @@ def extract_subtitle_tracks(info, platform='youtube', bilibili_fallback=True):
                 'lang': lang,
                 'label': _lang_label(lang, orig_name, is_auto=is_auto),
                 'is_auto': is_auto,
-                'is_translated': False,
                 'url': url,
                 'ext': ext,
             })
@@ -243,26 +244,6 @@ def extract_subtitle_tracks(info, platform='youtube', bilibili_fallback=True):
     # 若為 Bilibili 且 yt-dlp 沒有拿到字幕，嘗試 B站官方 player API
     if platform == 'bilibili' and not tracks and bilibili_fallback:
         tracks.extend(fetch_bilibili_subtitles_fallback(info))
-
-    # YouTube 若沒有原生繁中字幕，可附加一條原生 tlang=zh-Hant 即時翻譯軌道（零 AI 成本）
-    if platform == 'youtube' and tracks:
-        has_hant = any(
-            t['lang'].lower() in ('zh-hant', 'zh-tw', 'zh-hk') and not t['is_translated']
-            for t in tracks
-        )
-        if not has_hant:
-            # 挑選最佳基底軌道：優先手動，其次自動
-            base_candidates = sorted(tracks, key=_lang_sort_key)
-            base_track = base_candidates[0] if base_candidates else None
-            if base_track and 'youtube.com/api/timedtext' in base_track['url']:
-                tracks.append({
-                    'lang': 'zh-Hant',
-                    'label': _lang_label('zh-Hant', is_translated=True),
-                    'is_auto': True,
-                    'is_translated': True,
-                    'url': _build_youtube_translated_url(base_track['url'], 'zh-Hant'),
-                    'ext': base_track['ext'],
-                })
 
     tracks.sort(key=_lang_sort_key)
     return tracks

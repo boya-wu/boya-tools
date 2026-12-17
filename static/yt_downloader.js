@@ -287,7 +287,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const row = document.createElement('div');
             row.className = 'sub-track-row';
 
-            const tagText = track.is_translated ? '即時翻譯' : (track.is_auto ? '自動字幕' : '手動字幕');
+            const tagText = track.is_auto ? '自動字幕' : '手動字幕';
             row.innerHTML = `
                 <div class="sub-track-info">
                     <span>${escapeHtml(track.label)}</span>
